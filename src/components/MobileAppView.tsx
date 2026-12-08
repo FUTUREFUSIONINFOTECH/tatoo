@@ -80,7 +80,9 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
   const [artistId, setArtistId] = useState(selectedDesign.artistId || state.artists[0].id);
   const [date, setDate] = useState('2026-12-13');
   const [slot, setSlot] = useState('03:30 PM');
+  // true = pay the recommended advance online; false = pay the full amount at the studio.
   const [payAdvance, setPayAdvance] = useState(true);
+  const [consentAccepted, setConsentAccepted] = useState(false);
   const [notes, setNotes] = useState('');
   const [mobileBookedId, setMobileBookedId] = useState<string | null>(null);
 
@@ -160,6 +162,22 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
 
   const handleMobileBook = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!consentAccepted) {
+      window.alert('Please confirm that you are 18+ and accept the studio hygiene and consent policy.');
+      return;
+    }
+
+    if (!date || !slot) {
+      window.alert('Please select an appointment date and time slot.');
+      return;
+    }
+
+    if (blocked.includes(slot)) {
+      window.alert('This time slot is no longer available. Please choose another slot.');
+      return;
+    }
+
     const created = createAppointment({
       designId: selectedDesign.id,
       combinedDesignIds: companionDesigns.map((d) => d.id),
@@ -177,6 +195,7 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
     setBookingSheetOpen(false);
     setMobileBookedId(created.id);
     setNotes('');
+    setConsentAccepted(false);
     setActiveTab('bookings');
     setBookingSubTab('appointments');
   };
@@ -980,23 +999,69 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
                     className="w-full px-3 py-2 text-sm border border-[#D6D3CD] rounded-xl"
                   />
 
-                  <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  {/* Payment method: online advance or full payment at the studio */}
+                  <div className="pt-3 border-t border-[#E5E2DC] space-y-2.5">
+                    <p className="text-xs font-semibold text-[#111111]">Choose Payment Option</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        aria-pressed={payAdvance}
+                        onClick={() => setPayAdvance(true)}
+                        className={`w-full min-h-[82px] rounded-xl border-2 p-3 text-left transition-colors cursor-pointer ${
+                          payAdvance
+                            ? 'border-[#111111] bg-white'
+                            : 'border-[#E5E2DC] bg-[#FAF9F7]'
+                        }`}
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-[#111111]">Advance via Razorpay</span>
+                          <span className="text-[#991B1B] text-sm" aria-hidden="true">▤</span>
+                        </span>
+                        <span className="block mt-1 text-xs text-[#6E6A63]">
+                          ₹{quote.recommendedAdvance.toLocaleString('en-IN')} now · Rest at studio
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-pressed={!payAdvance}
+                        onClick={() => setPayAdvance(false)}
+                        className={`w-full min-h-[82px] rounded-xl border-2 p-3 text-left transition-colors cursor-pointer ${
+                          !payAdvance
+                            ? 'border-[#111111] bg-white'
+                            : 'border-[#E5E2DC] bg-[#FAF9F7]'
+                        }`}
+                      >
+                        <span className="block text-sm font-semibold text-[#111111]">Pay Full at Studio</span>
+                        <span className="block mt-1 text-xs text-[#6E6A63]">
+                          Cash, Card/POS, or UPI after stencil check
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Mandatory age and consent confirmation */}
+                  <label className="flex items-start gap-2.5 text-xs leading-relaxed text-[#57534E] cursor-pointer py-1">
                     <input
                       type="checkbox"
-                      checked={payAdvance}
-                      onChange={(e) => setPayAdvance(e.target.checked)}
-                      className="accent-[#991B1B]"
+                      required
+                      checked={consentAccepted}
+                      onChange={(e) => setConsentAccepted(e.target.checked)}
+                      className="mt-0.5 accent-[#991B1B] shrink-0"
                     />
                     <span>
-                      Pay ₹{quote.recommendedAdvance.toLocaleString('en-IN')} Razorpay advance now
+                      I confirm I am 18+ years old and agree to InkStudio&apos;s hygiene and consent policy.
                     </span>
                   </label>
 
                   <button
                     type="submit"
-                    className="w-full h-12 bg-[#111111] text-white rounded-xl text-sm font-semibold cursor-pointer"
+                    disabled={!consentAccepted}
+                    className="w-full min-h-12 px-4 py-3 bg-[#111111] text-white rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    Confirm Request
+                    {payAdvance
+                      ? `Pay ₹${quote.recommendedAdvance.toLocaleString('en-IN')} Advance & Request Booking`
+                      : 'Request Booking & Pay at Studio'}
                   </button>
                 </form>
               </div>
