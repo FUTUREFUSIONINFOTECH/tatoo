@@ -1,0 +1,6 @@
+{
+  "name": "InkStudio",
+  "description": "Multi-platform tattoo studio management and booking system demo featuring Customer Website, Customer Mobile App, and Shop Admin Website.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

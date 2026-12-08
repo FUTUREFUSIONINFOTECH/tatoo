@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --ink-primary: #312E81;
+  --ink-accent: #DB2777;
+  --ink-secondary: #0D9488;
+  --ink-canvas: #F8F7FD;
+  --ink-surface-muted: #EFEBF9;
+  --ink-border: #E2DCF2;
+  --ink-desk: #E4E0F2;
+  --ink-hero: linear-gradient(135deg, #1E1B4B 0%, #5B21B6 52%, #BE185D 100%);
+  --ink-sidebar: linear-gradient(180deg, #1E1B4B 0%, #3730A3 60%, #701A75 100%);
+  --ink-cta: linear-gradient(135deg, #4F46E5 0%, #DB2777 100%);
+  --ink-on-dark: #F9A8D4;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--ink-canvas);
+    color: #111111;
+    transition: background-color 200ms ease;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.ink-gradient-bar {
+  background: var(--ink-cta);
+}
+
+.ink-hero-surface {
+  background: var(--ink-hero);
+}
+
+.ink-sidebar-surface {
+  background: var(--ink-sidebar);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
