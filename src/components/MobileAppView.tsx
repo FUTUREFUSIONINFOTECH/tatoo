@@ -23,7 +23,7 @@ import { BodyPlacementPreview, TattooIllustration } from './TattooArtwork';
 import { PhoneAuthPanel } from './PhoneAuthPanel';
 import { ThemePicker } from './ThemePicker';
 
-type MobileTab = 'explore' | 'preview' | 'bookings' | 'alerts';
+type MobileTab = 'explore' | 'preview' | 'bookings' | 'Profile';
 
 const PLACEMENTS: BodyPlacement[] = [
   'Wrist',
@@ -212,11 +212,11 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
                     ? 'Placement'
                     : activeTab === 'bookings'
                       ? 'My Sessions'
-                      : 'Account & Alerts'}
+                      : 'Account & Profile'}
               </span>
               <button
                 type="button"
-                onClick={() => setActiveTab('alerts')}
+                onClick={() => setActiveTab('profile')}
                 aria-label="Open account and notifications"
                 className="min-w-[40px] min-h-[40px] flex items-center justify-end text-white relative cursor-pointer"
               >
@@ -685,7 +685,7 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
                 </div>
               )}
 
-              {activeTab === 'alerts' && (
+              {activeTab === 'profile' && (
                 <div className="p-4 space-y-4">
                   {/* Phone Auth or Signed-in Profile Card */}
                   {!currentUser ? (
@@ -810,7 +810,7 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
                   ['explore', 'Explore', Compass],
                   ['preview', 'Preview', Layers],
                   ['bookings', 'Bookings', Calendar],
-                  ['alerts', 'Alerts', User],
+                  ['profile', 'profile', User],
                 ] as const
               ).map(([tabKey, label, Icon]) => {
                 const active = activeTab === tabKey;
