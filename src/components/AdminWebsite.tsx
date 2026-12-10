@@ -27,6 +27,7 @@ import { ThemePicker } from './ThemePicker';
 import {
   Appointment,
   AppointmentStatus,
+  Artist,
   ArtworkKey,
   BodyPlacement,
   CategoryName,
@@ -121,6 +122,7 @@ export const AdminWebsite: React.FC = () => {
     updatePricing,
     addDiscount,
     toggleDiscountActive,
+    saveArtist,
     toggleArtistActive,
     toggleArtistSlotBlock,
   } = useInkStudio();
@@ -175,8 +177,24 @@ export const AdminWebsite: React.FC = () => {
   const [newPromoType, setNewPromoType] = useState<'percent' | 'flat'>('percent');
   const [newPromoValue, setNewPromoValue] = useState(10);
 
-  // Artist schedule management date
+  // Artist schedule & Add/Edit Artist modal
   const [scheduleDate, setScheduleDate] = useState('2026-12-10');
+  const [artistModalOpen, setArtistModalOpen] = useState(false);
+  const [editingArtistId, setEditingArtistId] = useState<string | undefined>(undefined);
+  const [aName, setAName] = useState('');
+  const [aRoleTitle, setARoleTitle] = useState('');
+  const [aSpecialties, setASpecialties] = useState<CategoryName[]>(['Minimal']);
+  const [aWorkingHours, setAWorkingHours] = useState('Tue–Sun · 11:00 AM – 8:00 PM');
+  const [aExperience, setAExperience] = useState('4');
+  const [aBio, setABio] = useState('');
+  const [aDefaultSlots, setADefaultSlots] = useState<string[]>([
+    '11:00 AM',
+    '01:00 PM',
+    '03:30 PM',
+    '05:30 PM',
+  ]);
+  const [aActive, setAActive] = useState(true);
+  const [aError, setAError] = useState('');
 
   // Record Payment modal
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -341,6 +359,76 @@ export const AdminWebsite: React.FC = () => {
         dRecommendedPlacements.length > 0 ? dRecommendedPlacements : ['Forearm', 'Upper Arm'],
     });
     setDesignModalOpen(false);
+  };
+
+  const openArtistModal = (artist?: Artist) => {
+    setAError('');
+    if (artist) {
+      setEditingArtistId(artist.id);
+      setAName(artist.name);
+      setARoleTitle(artist.roleTitle);
+      setASpecialties(artist.specialties.length ? artist.specialties : ['Minimal']);
+      setAWorkingHours(artist.workingHours);
+      setAExperience(String(artist.experienceYears));
+      setABio(artist.bio);
+      setADefaultSlots(
+        artist.defaultSlots.length
+          ? artist.defaultSlots
+          : ['11:00 AM', '01:00 PM', '03:30 PM', '05:30 PM']
+      );
+      setAActive(artist.active);
+    } else {
+      setEditingArtistId(undefined);
+      setAName('');
+      setARoleTitle('Tattoo Specialist');
+      setASpecialties(['Minimal']);
+      setAWorkingHours('Tue–Sun · 11:00 AM – 8:00 PM');
+      setAExperience('4');
+      setABio('');
+      setADefaultSlots(['11:00 AM', '01:00 PM', '03:30 PM', '05:30 PM']);
+      setAActive(true);
+    }
+    setArtistModalOpen(true);
+  };
+
+  const toggleArtistSpecialty = (cat: CategoryName) => {
+    setASpecialties((prev) =>
+      prev.includes(cat) ? (prev.length > 1 ? prev.filter((c) => c !== cat) : prev) : [...prev, cat]
+    );
+  };
+
+  const toggleArtistDefaultSlot = (slot: string) => {
+    setADefaultSlots((prev) =>
+      prev.includes(slot) ? (prev.length > 1 ? prev.filter((s) => s !== slot) : prev) : [...prev, slot]
+    );
+  };
+
+  const handleSaveArtistForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!aName.trim()) {
+      setAError('Artist name is required.');
+      return;
+    }
+    if (aSpecialties.length === 0) {
+      setAError('Select at least one specialty.');
+      return;
+    }
+    if (aDefaultSlots.length === 0) {
+      setAError('Select at least one booking slot.');
+      return;
+    }
+    saveArtist({
+      id: editingArtistId,
+      name: aName.trim(),
+      roleTitle: aRoleTitle.trim() || 'Resident Tattoo Artist',
+      specialties: aSpecialties,
+      workingHours: aWorkingHours.trim() || 'Tue–Sun · 11:00 AM – 8:00 PM',
+      experienceYears: Math.max(0, Number(aExperience) || 1),
+      bio: aBio.trim() || 'Custom tattoo specialist at InkStudio.',
+      active: aActive,
+      defaultSlots: aDefaultSlots,
+    });
+    setArtistModalOpen(false);
   };
 
   const handleExportCsv = () => {
@@ -1358,12 +1446,14 @@ export const AdminWebsite: React.FC = () => {
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-[#E5E2DC] rounded-xl p-4">
                 <div>
-                  <h2 className="text-sm font-semibold">Artist Roster &amp; Slot Availability</h2>
+                  <h2 className="text-sm font-semibold">
+                    Artist Roster &amp; Slot Availability ({state.artists.length})
+                  </h2>
                   <p className="text-xs text-[#6E6A63]">
-                    Click any slot below to block or unblock booking availability for the selected date.
+                    Add studio artists, edit specialties, or click any slot below to block/unblock availability.
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <span className="text-xs text-[#6E6A63]">Manage Date:</span>
                   <input
                     type="date"
@@ -1371,6 +1461,13 @@ export const AdminWebsite: React.FC = () => {
                     onChange={(e) => setScheduleDate(e.target.value)}
                     className="px-3 py-1.5 text-xs font-mono border border-[#D6D3CD] rounded-md"
                   />
+                  <button
+                    type="button"
+                    onClick={() => openArtistModal()}
+                    className="px-3.5 py-1.5 text-xs font-semibold ink-gradient-bar text-white rounded-md inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Add Artist
+                  </button>
                 </div>
               </div>
 
@@ -1390,21 +1487,35 @@ export const AdminWebsite: React.FC = () => {
                           </p>
                           <p className="text-xs text-[#44403C] mt-1">{artist.workingHours}</p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => toggleArtistActive(artist.id)}
-                          className={`px-3 py-1 text-xs font-medium rounded border cursor-pointer ${
-                            artist.active
-                              ? 'bg-[#111111] text-white border-[#111111]'
-                              : 'bg-white text-[#6E6A63] border-[#D6D3CD]'
-                          }`}
-                        >
-                          {artist.active ? 'Active' : 'Inactive'}
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openArtistModal(artist)}
+                            className="px-2.5 py-1 text-xs font-medium border border-[#D6D3CD] rounded hover:border-[#111111] cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleArtistActive(artist.id)}
+                            className={`px-3 py-1 text-xs font-medium rounded border cursor-pointer ${
+                              artist.active
+                                ? 'bg-[#111111] text-white border-[#111111]'
+                                : 'bg-white text-[#6E6A63] border-[#D6D3CD]'
+                            }`}
+                          >
+                            {artist.active ? 'Active' : 'Inactive'}
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="text-xs text-[#57534E]">
-                        Specialties: {artist.specialties.join(', ')}
+                      <div className="space-y-1">
+                        <div className="text-xs text-[#57534E]">
+                          Specialties: {artist.specialties.join(', ')}
+                        </div>
+                        {artist.bio && (
+                          <p className="text-[11px] text-[#6E6A63] line-clamp-2">{artist.bio}</p>
+                        )}
                       </div>
 
                       <div className="pt-3 border-t border-[#F0EDE6]">
@@ -2125,6 +2236,188 @@ export const AdminWebsite: React.FC = () => {
               className="w-full py-2.5 text-xs font-semibold bg-[#111111] text-white rounded-md cursor-pointer"
             >
               Record Payment &amp; Update Balance
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Modal: Add / Edit Studio Artist */}
+      {artistModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveArtistForm}
+            className="bg-white border border-[#E5E2DC] rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold">
+                  {editingArtistId ? 'Edit Studio Artist' : 'Add New Artist'}
+                </h3>
+                <p className="text-xs text-[#6E6A63]">
+                  Added artists appear immediately in design assignment and customer booking slots.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setArtistModalOpen(false)}
+                className="p-1 text-[#6E6A63] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {aError && (
+              <div className="p-2.5 text-xs bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] rounded-md">
+                {aError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Artist Name</label>
+                <input
+                  type="text"
+                  required
+                  value={aName}
+                  onChange={(e) => setAName(e.target.value)}
+                  placeholder="e.g. Karthik Sundar"
+                  className="w-full px-3 py-2 text-sm border border-[#D6D3CD] rounded-md"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Role / Title</label>
+                <input
+                  type="text"
+                  required
+                  value={aRoleTitle}
+                  onChange={(e) => setARoleTitle(e.target.value)}
+                  placeholder="e.g. Fine-Line & Botanical Artist"
+                  className="w-full px-3 py-2 text-sm border border-[#D6D3CD] rounded-md"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Experience (Years)</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  value={aExperience}
+                  onChange={(e) => setAExperience(e.target.value.replace(/[^\d]/g, ''))}
+                  placeholder="e.g. 5"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#D6D3CD] rounded-md"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold mb-1">Working Hours</label>
+                <input
+                  type="text"
+                  required
+                  value={aWorkingHours}
+                  onChange={(e) => setAWorkingHours(e.target.value)}
+                  placeholder="Tue–Sun · 11:00 AM – 8:00 PM"
+                  className="w-full px-3 py-2 text-sm border border-[#D6D3CD] rounded-md"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1.5">
+                Specialties ({aSpecialties.length} selected)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {(['Minimal', 'Floral', 'Geometric', 'Traditional', 'Realistic'] as CategoryName[]).map(
+                  (cat) => {
+                    const active = aSpecialties.includes(cat);
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => toggleArtistSpecialty(cat)}
+                        className={`px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer ${
+                          active
+                            ? 'bg-[#111111] text-white border-[#111111]'
+                            : 'bg-[#FAF9F7] text-[#57534E] border-[#D6D3CD] hover:border-[#111111]'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1.5">
+                Daily Booking Slots ({aDefaultSlots.length} selected)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  '10:30 AM',
+                  '11:00 AM',
+                  '11:30 AM',
+                  '12:00 PM',
+                  '12:30 PM',
+                  '01:00 PM',
+                  '02:00 PM',
+                  '02:30 PM',
+                  '03:00 PM',
+                  '03:30 PM',
+                  '04:30 PM',
+                  '05:00 PM',
+                  '05:30 PM',
+                  '06:30 PM',
+                  '07:00 PM',
+                  '07:30 PM',
+                ].map((slot) => {
+                  const active = aDefaultSlots.includes(slot);
+                  return (
+                    <button
+                      key={slot}
+                      type="button"
+                      onClick={() => toggleArtistDefaultSlot(slot)}
+                      className={`px-2.5 py-1 text-[11px] font-mono rounded border cursor-pointer ${
+                        active
+                          ? 'bg-[#111111] text-white border-[#111111]'
+                          : 'bg-[#FAF9F7] text-[#57534E] border-[#D6D3CD] hover:border-[#111111]'
+                      }`}
+                    >
+                      {slot}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">Artist Bio</label>
+              <textarea
+                rows={2}
+                value={aBio}
+                onChange={(e) => setABio(e.target.value)}
+                placeholder="Describe signature tattoo style and studio background..."
+                className="w-full px-3 py-2 text-sm border border-[#D6D3CD] rounded-md"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 text-xs font-medium text-[#111111] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={aActive}
+                onChange={(e) => setAActive(e.target.checked)}
+                className="rounded border-[#D6D3CD]"
+              />
+              <span>Active for customer bookings</span>
+            </label>
+
+            <button
+              type="submit"
+              className="w-full py-2.5 text-xs font-semibold ink-gradient-bar text-white rounded-md cursor-pointer"
+            >
+              {editingArtistId ? 'Update Artist' : 'Save New Artist'}
             </button>
           </form>
         </div>

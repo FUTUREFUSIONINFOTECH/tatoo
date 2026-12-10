@@ -220,6 +220,7 @@ interface InkStudioContextValue {
   updatePricing: (pricing: PricingSettings) => void;
   addDiscount: (discount: Omit<DiscountRule, 'id'>) => void;
   toggleDiscountActive: (discountId: string) => void;
+  saveArtist: (artist: Omit<Artist, 'id' | 'blockedSlotsByDate'> & { id?: string }) => Artist;
   toggleArtistActive: (artistId: string) => void;
   toggleArtistSlotBlock: (artistId: string, date: string, slot: string) => void;
   markNotificationRead: (notificationId: string) => void;
@@ -950,6 +951,37 @@ export const InkStudioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }));
   };
 
+  const saveArtist = (
+    artist: Omit<Artist, 'id' | 'blockedSlotsByDate'> & { id?: string }
+  ): Artist => {
+    if (artist.id) {
+      const existing = state.artists.find((a) => a.id === artist.id);
+      const updatedArtist: Artist = {
+        ...artist,
+        id: artist.id,
+        blockedSlotsByDate: existing?.blockedSlotsByDate ?? {},
+      };
+      setState((prev) => ({
+        ...prev,
+        artists: prev.artists.map((a) =>
+          a.id === artist.id ? { ...a, ...artist, id: a.id } : a
+        ),
+      }));
+      return updatedArtist;
+    }
+
+    const created: Artist = {
+      ...artist,
+      id: `art_${Date.now()}`,
+      blockedSlotsByDate: {},
+    };
+    setState((prev) => ({
+      ...prev,
+      artists: [...prev.artists, created],
+    }));
+    return created;
+  };
+
   const toggleArtistActive = (artistId: string) => {
     setState((prev) => ({
       ...prev,
@@ -1055,6 +1087,7 @@ export const InkStudioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         updatePricing,
         addDiscount,
         toggleDiscountActive,
+        saveArtist,
         toggleArtistActive,
         toggleArtistSlotBlock,
         markNotificationRead,

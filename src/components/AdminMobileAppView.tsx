@@ -58,6 +58,7 @@ export const AdminMobileAppView: React.FC<{
     convertEnquiryToAppointment,
     recordPayment,
     saveDesign,
+    saveArtist,
     toggleArtistSlotBlock,
   } = useInkStudio();
 
@@ -101,6 +102,15 @@ export const AdminMobileAppView: React.FC<{
   const [dCustomImageUrl, setDCustomImageUrl] = useState<string | undefined>(undefined);
   const [dImageFileName, setDImageFileName] = useState('');
   const [dDesc, setDDesc] = useState('');
+
+  // Add Artist Bottom Sheet State
+  const [addArtistSheetOpen, setAddArtistSheetOpen] = useState(false);
+  const [aName, setAName] = useState('');
+  const [aRoleTitle, setARoleTitle] = useState('Tattoo Specialist');
+  const [aSpecialties, setASpecialties] = useState<CategoryName[]>(['Minimal']);
+  const [aExperience, setAExperience] = useState('4');
+  const [aWorkingHours, setAWorkingHours] = useState('Tue–Sun · 11:00 AM – 8:00 PM');
+  const [aBio, setABio] = useState('');
 
   const pendingAptsCount = state.appointments.filter(
     (a) => a.status === 'Pending confirmation'
@@ -230,6 +240,29 @@ export const AdminMobileAppView: React.FC<{
     setDCustomImageUrl(undefined);
     setDImageFileName('');
     setAddDesignSheetOpen(false);
+  };
+
+  const handleSaveMobileArtist = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!aName.trim()) return;
+    const created = saveArtist({
+      name: aName.trim(),
+      roleTitle: aRoleTitle.trim() || 'Resident Tattoo Artist',
+      specialties: aSpecialties.length > 0 ? aSpecialties : ['Minimal'],
+      workingHours: aWorkingHours.trim() || 'Tue–Sun · 11:00 AM – 8:00 PM',
+      experienceYears: Math.max(0, Number(aExperience) || 1),
+      bio: aBio.trim() || 'Custom tattoo specialist at InkStudio.',
+      active: true,
+      defaultSlots: ['11:00 AM', '01:00 PM', '03:30 PM', '05:30 PM'],
+    });
+    setSelectedArtistId(created.id);
+    showToast(`Added artist "${created.name}"`);
+    setAName('');
+    setARoleTitle('Tattoo Specialist');
+    setASpecialties(['Minimal']);
+    setAExperience('4');
+    setABio('');
+    setAddArtistSheetOpen(false);
   };
 
   if (!currentAdmin) {
@@ -583,9 +616,19 @@ export const AdminMobileAppView: React.FC<{
               {activeTab === 'studio' && selectedArtist && (
                 <div className="p-4 space-y-4">
                   <div className="bg-white border border-[#E5E2DC] rounded-2xl p-4 space-y-3">
-                    <p className="text-xs font-semibold text-[#111111]">
-                      Quick Artist Slot Control
-                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-[#111111]">
+                        Quick Artist Slot Control ({state.artists.length})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setAddArtistSheetOpen(true)}
+                        className="px-2.5 py-1.5 text-[11px] font-semibold ink-gradient-bar text-white rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>Add Artist</span>
+                      </button>
+                    </div>
                     <select
                       value={selectedArtist.id}
                       onChange={(e) => setSelectedArtistId(e.target.value)}
@@ -1101,6 +1144,115 @@ export const AdminMobileAppView: React.FC<{
                     className="w-full h-11 bg-[#111111] text-white rounded-xl text-xs font-semibold cursor-pointer"
                   >
                     Save to Design Catalogue
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* Bottom Sheet: Add New Artist */}
+            {addArtistSheetOpen && (
+              <div className="absolute inset-0 z-40 bg-black/50 flex items-end">
+                <form
+                  onSubmit={handleSaveMobileArtist}
+                  className="w-full bg-white rounded-t-3xl p-5 space-y-3 max-h-[88%] overflow-y-auto"
+                >
+                  <div className="w-10 h-1 bg-[#D6D3CD] rounded-full mx-auto" />
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-xl font-semibold">Add New Artist</h3>
+                    <button
+                      type="button"
+                      onClick={() => setAddArtistSheetOpen(false)}
+                      className="p-1 text-[#6E6A63] cursor-pointer"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <input
+                    type="text"
+                    required
+                    value={aName}
+                    onChange={(e) => setAName(e.target.value)}
+                    placeholder="Artist Name"
+                    className="w-full px-3 py-2 text-xs border border-[#D6D3CD] rounded-xl"
+                  />
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={aRoleTitle}
+                      onChange={(e) => setARoleTitle(e.target.value)}
+                      placeholder="Role / Title"
+                      className="w-full px-3 py-2 text-xs border border-[#D6D3CD] rounded-xl"
+                    />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      value={aExperience}
+                      onChange={(e) => setAExperience(e.target.value.replace(/[^\d]/g, ''))}
+                      placeholder="Experience (yrs)"
+                      className="w-full px-3 py-2 text-xs font-mono border border-[#D6D3CD] rounded-xl"
+                    />
+                  </div>
+
+                  <input
+                    type="text"
+                    value={aWorkingHours}
+                    onChange={(e) => setAWorkingHours(e.target.value)}
+                    placeholder="Working Hours"
+                    className="w-full px-3 py-2 text-xs border border-[#D6D3CD] rounded-xl"
+                  />
+
+                  <div>
+                    <p className="text-[11px] font-semibold text-[#44403C] mb-1.5">
+                      Specialties
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        ['Minimal', 'Floral', 'Geometric', 'Traditional', 'Realistic'] as CategoryName[]
+                      ).map((cat) => {
+                        const active = aSpecialties.includes(cat);
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() =>
+                              setASpecialties((prev) =>
+                                prev.includes(cat)
+                                  ? prev.length > 1
+                                    ? prev.filter((c) => c !== cat)
+                                    : prev
+                                  : [...prev, cat]
+                              )
+                            }
+                            className={`px-2.5 py-1 text-[11px] font-medium rounded-lg border cursor-pointer ${
+                              active
+                                ? 'bg-[#111111] text-white border-[#111111]'
+                                : 'bg-[#FAF9F7] text-[#57534E] border-[#D6D3CD]'
+                            }`}
+                          >
+                            {cat}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <textarea
+                    rows={2}
+                    value={aBio}
+                    onChange={(e) => setABio(e.target.value)}
+                    placeholder="Short artist bio..."
+                    className="w-full px-3 py-2 text-xs border border-[#D6D3CD] rounded-xl"
+                  />
+
+                  <button
+                    type="submit"
+                    className="w-full h-11 ink-gradient-bar text-white rounded-xl text-xs font-semibold cursor-pointer"
+                  >
+                    Save Artist
                   </button>
                 </form>
               </div>

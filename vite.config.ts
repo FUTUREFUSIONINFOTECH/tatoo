@@ -6,7 +6,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    base: '/tatoo/',
+    base: './',
     plugins: [
       react(),
       tailwindcss(),
