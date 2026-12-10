@@ -4,37 +4,37 @@ import {
   CreditCard,
   LogOut,
   MessageSquare,
+  Plus,
   Shield,
   Sliders,
+  Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { useInkStudio } from '../context/InkStudioContext';
+import { ALL_BODY_PLACEMENTS } from '../data/seedData';
+import { readUploadedDesignImage } from '../utils/imageUpload';
 import { PhoneAuthPanel } from './PhoneAuthPanel';
 import { ThemePicker } from './ThemePicker';
+import { TattooIllustration } from './TattooArtwork';
 import {
   Appointment,
   AppointmentStatus,
+  ArtworkKey,
   BodyPlacement,
+  CategoryName,
   DemoPlatform,
   Enquiry,
   EnquiryStatus,
   PaymentMethod,
   PaymentType,
+  TattooDesign,
   TattooSize,
 } from '../types/inkstudio';
 
 type AdminMobileTab = 'bookings' | 'enquiries' | 'payments' | 'studio';
 
-const PLACEMENTS: BodyPlacement[] = [
-  'Wrist',
-  'Forearm',
-  'Upper Arm',
-  'Shoulder',
-  'Back',
-  'Chest',
-  'Leg',
-  'Ankle',
-];
+const PLACEMENTS: BodyPlacement[] = ALL_BODY_PLACEMENTS;
 
 const ENQUIRY_STATUSES: EnquiryStatus[] = [
   'New',
@@ -57,6 +57,7 @@ export const AdminMobileAppView: React.FC<{
     updateEnquiry,
     convertEnquiryToAppointment,
     recordPayment,
+    saveDesign,
     toggleArtistSlotBlock,
   } = useInkStudio();
 
@@ -87,6 +88,19 @@ export const AdminMobileAppView: React.FC<{
   const [convSize, setConvSize] = useState<TattooSize>('Medium');
   const [convDate, setConvDate] = useState('2026-12-15');
   const [convSlot, setConvSlot] = useState('12:30 PM');
+
+  // Add Design Bottom Sheet State
+  const [addDesignSheetOpen, setAddDesignSheetOpen] = useState(false);
+  const [dTitle, setDTitle] = useState('');
+  const [dCategory, setDCategory] = useState<CategoryName>('Minimal');
+  const [dInkPalette, setDInkPalette] = useState<NonNullable<TattooDesign['inkPalette']>>('Full Color');
+  const [dArtistId, setDArtistId] = useState(state.artists[0]?.id ?? '');
+  const [dPrice, setDPrice] = useState('2500');
+  const [dMinutes, setDMinutes] = useState(75);
+  const [dArtwork] = useState<ArtworkKey>('crescent_wave');
+  const [dCustomImageUrl, setDCustomImageUrl] = useState<string | undefined>(undefined);
+  const [dImageFileName, setDImageFileName] = useState('');
+  const [dDesc, setDDesc] = useState('');
 
   const pendingAptsCount = state.appointments.filter(
     (a) => a.status === 'Pending confirmation'
@@ -174,6 +188,48 @@ export const AdminMobileAppView: React.FC<{
     }
     setConvertTarget(null);
     setActiveTab('bookings');
+  };
+
+  const handleMobileDesignAttach = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await readUploadedDesignImage(file);
+      setDCustomImageUrl(dataUrl);
+      setDImageFileName(file.name);
+      if (!dTitle.trim()) {
+        const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+        if (cleanName) setDTitle(cleanName);
+      }
+    } catch {
+      // Ignore file read errors
+    }
+    e.target.value = '';
+  };
+
+  const handleSaveMobileDesign = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dTitle.trim()) return;
+    saveDesign({
+      title: dTitle.trim(),
+      category: dCategory,
+      styleNote: dInkPalette === 'Black & Grey' ? 'Black & White Studio Flash' : 'Studio Flash',
+      inkPalette: dInkPalette,
+      artistId: dArtistId || selectedArtist?.id || state.artists[0]?.id || 'art_aarav',
+      description: dDesc.trim() || 'Custom studio tattoo flash uploaded from mobile admin.',
+      artworkKey: dArtwork,
+      customImageUrl: dCustomImageUrl,
+      basePrice: Number(dPrice) || 2500,
+      estimatedMinutes: Number(dMinutes) || 75,
+      active: true,
+      recommendedPlacements: ['Forearm', 'Upper Arm'],
+    });
+    showToast(`Added "${dTitle.trim()}" to Design Catalogue`);
+    setDTitle('');
+    setDDesc('');
+    setDCustomImageUrl(undefined);
+    setDImageFileName('');
+    setAddDesignSheetOpen(false);
   };
 
   if (!currentAdmin) {
@@ -599,6 +655,28 @@ export const AdminMobileAppView: React.FC<{
                     </button>
                   </div>
 
+                  {/* Quick Design Upload Card */}
+                  <div className="bg-white border border-[#E5E2DC] rounded-2xl p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold text-[#111111]">
+                          Design Catalogue ({state.designs.length})
+                        </p>
+                        <p className="text-[11px] text-[#6E6A63]">
+                          Upload a new flash image directly to live customer catalogs.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setAddDesignSheetOpen(true)}
+                        className="px-3 py-2 text-xs font-semibold bg-[#111111] text-white rounded-xl inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Design</span>
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="bg-white border border-[var(--ink-border)] rounded-2xl p-3.5">
                     <ThemePicker variant="card" />
                   </div>
@@ -869,6 +947,165 @@ export const AdminMobileAppView: React.FC<{
                 </form>
               </div>
             )}
+
+            {/* Bottom Sheet: Add New Design with Image Attachment */}
+            {addDesignSheetOpen && (
+              <div className="absolute inset-0 z-40 bg-black/50 flex items-end">
+                <form
+                  onSubmit={handleSaveMobileDesign}
+                  className="w-full bg-white rounded-t-3xl p-5 space-y-3 max-h-[88%] overflow-y-auto"
+                >
+                  <div className="w-10 h-1 bg-[#D6D3CD] rounded-full mx-auto" />
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-xl font-semibold">
+                      Add New Design
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setAddDesignSheetOpen(false)}
+                      className="p-1 text-[#6E6A63] cursor-pointer"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="bg-[#FAF9F7] border border-[#E5E2DC] rounded-2xl p-3 flex items-center gap-3">
+                    <div className="w-16 h-16 bg-white border border-[#E5E2DC] rounded-xl flex items-center justify-center p-1.5 shrink-0 overflow-hidden">
+                      <TattooIllustration
+                        artworkKey={dArtwork}
+                        customImageUrl={dCustomImageUrl}
+                        inkPalette={dInkPalette}
+                        className="w-full h-full"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <label className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-[#111111] text-white rounded-lg cursor-pointer">
+                          <Upload className="w-3 h-3" />
+                          <span>{dCustomImageUrl ? 'Replace' : 'Attach Image'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleMobileDesignAttach}
+                            className="hidden"
+                          />
+                        </label>
+                        {dCustomImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDCustomImageUrl(undefined);
+                              setDImageFileName('');
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] text-[#991B1B] border border-[#D6D3CD] rounded-lg cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Clear</span>
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-[#6E6A63] truncate">
+                        {dImageFileName || 'Upload PNG, JPG, or SVG design'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <input
+                    type="text"
+                    required
+                    value={dTitle}
+                    onChange={(e) => setDTitle(e.target.value)}
+                    placeholder="Design title"
+                    className="w-full px-3 py-2 text-xs border border-[#D6D3CD] rounded-xl"
+                  />
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={dCategory}
+                      onChange={(e) => setDCategory(e.target.value as CategoryName)}
+                      className="w-full px-3 py-2 text-xs bg-white border border-[#D6D3CD] rounded-xl"
+                    >
+                      <option value="Minimal">Minimal</option>
+                      <option value="Floral">Floral</option>
+                      <option value="Geometric">Geometric</option>
+                      <option value="Traditional">Traditional</option>
+                      <option value="Realistic">Realistic</option>
+                    </select>
+                    <select
+                      value={dInkPalette}
+                      onChange={(e) =>
+                        setDInkPalette(e.target.value as NonNullable<TattooDesign['inkPalette']>)
+                      }
+                      className="w-full px-3 py-2 text-xs bg-white border border-[#D6D3CD] rounded-xl"
+                    >
+                      <option value="Full Color">Full Color</option>
+                      <option value="Watercolor">Watercolor</option>
+                      <option value="Black & Grey">Black &amp; White</option>
+                      <option value="Black & Gold">Black &amp; Gold</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-semibold mb-1">Base Price (₹)</label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        required
+                        value={dPrice}
+                        onChange={(e) => setDPrice(e.target.value.replace(/[^\d]/g, ''))}
+                        placeholder="e.g. 2500"
+                        className="w-full px-3 py-2 text-xs font-mono border border-[#D6D3CD] rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold mb-1">Minutes</label>
+                      <input
+                        type="number"
+                        required
+                        value={dMinutes}
+                        onChange={(e) => setDMinutes(Number(e.target.value))}
+                        placeholder="Minutes"
+                        className="w-full px-3 py-2 text-xs font-mono border border-[#D6D3CD] rounded-xl"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold mb-1">
+                      Lead Artist
+                    </label>
+                    <select
+                      value={dArtistId}
+                      onChange={(e) => setDArtistId(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-white border border-[#D6D3CD] rounded-xl"
+                    >
+                      {state.artists.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name} ({a.specialties.join(', ')})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <textarea
+                    rows={2}
+                    value={dDesc}
+                    onChange={(e) => setDDesc(e.target.value)}
+                    placeholder="Short style description..."
+                    className="w-full px-3 py-2 text-xs border border-[#D6D3CD] rounded-xl"
+                  />
+
+                  <button
+                    type="submit"
+                    className="w-full h-11 bg-[#111111] text-white rounded-xl text-xs font-semibold cursor-pointer"
+                  >
+                    Save to Design Catalogue
+                  </button>
+                </form>
+              </div>
+            )}
+
     </div>
   );
 };

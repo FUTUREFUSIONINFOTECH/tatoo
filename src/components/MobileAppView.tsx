@@ -19,22 +19,16 @@ import {
   TattooDesign,
   TattooSize,
 } from '../types/inkstudio';
+import {
+  ALL_BODY_PLACEMENTS,
+  BODY_PLACEMENT_GROUPS,
+  BodyRegionGroup,
+} from '../data/seedData';
 import { BodyPlacementPreview, TattooIllustration } from './TattooArtwork';
 import { PhoneAuthPanel } from './PhoneAuthPanel';
 import { ThemePicker } from './ThemePicker';
 
-type MobileTab = 'explore' | 'preview' | 'bookings' | 'Profile';
-
-const PLACEMENTS: BodyPlacement[] = [
-  'Wrist',
-  'Forearm',
-  'Upper Arm',
-  'Shoulder',
-  'Back',
-  'Chest',
-  'Leg',
-  'Ankle',
-];
+type MobileTab = 'explore' | 'preview' | 'bookings' | 'profile';
 
 const SIZES: TattooSize[] = ['Small', 'Medium', 'Large'];
 
@@ -55,7 +49,9 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
 
   const [activeTab, setActiveTab] = useState<MobileTab>('explore');
   const [category, setCategory] = useState<'All' | CategoryName>('All');
+  const [inkFilter, setInkFilter] = useState<'All' | 'Color' | 'Black & White'>('All');
   const [search, setSearch] = useState('');
+  const [bodyRegionFilter, setBodyRegionFilter] = useState<BodyRegionGroup>('All');
 
   const activeDesigns = useMemo(
     () => state.designs.filter((d) => d.active),
@@ -97,12 +93,23 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
     const q = search.trim().toLowerCase();
     return activeDesigns.filter((d) => {
       if (category !== 'All' && d.category !== category) return false;
+      if (inkFilter === 'Black & White' && d.inkPalette !== 'Black & Grey') return false;
+      if (inkFilter === 'Color' && d.inkPalette === 'Black & Grey') return false;
       if (q && !d.title.toLowerCase().includes(q) && !d.category.toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [activeDesigns, category, search]);
+  }, [activeDesigns, category, inkFilter, search]);
+
+  const visiblePlacements = useMemo(
+    () =>
+      bodyRegionFilter === 'All'
+        ? ALL_BODY_PLACEMENTS
+        : (BODY_PLACEMENT_GROUPS.find((g) => g.region === bodyRegionFilter)?.placements ??
+            ALL_BODY_PLACEMENTS),
+    [bodyRegionFilter]
+  );
 
   const companionDesigns = useMemo(
     () =>
@@ -273,6 +280,24 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
                     )}
                   </div>
 
+                  {/* Ink Style Filter Row */}
+                  <div className="grid grid-cols-3 gap-1 bg-[#ECE9E2] p-0.5 rounded-lg">
+                    {(['All', 'Color', 'Black & White'] as const).map((ink) => (
+                      <button
+                        key={ink}
+                        type="button"
+                        onClick={() => setInkFilter(ink)}
+                        className={`py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
+                          inkFilter === ink
+                            ? 'bg-white text-[#111111] shadow-xs'
+                            : 'text-[#57534E]'
+                        }`}
+                      >
+                        {ink === 'All' ? 'All Ink' : ink}
+                      </button>
+                    ))}
+                  </div>
+
                   {/* Sleek 3-Column Compact Mobile Grid */}
                   <div className="grid grid-cols-3 gap-2">
                     {filteredDesigns.map((design) => (
@@ -283,15 +308,25 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
                         className="bg-white border border-[var(--ink-border)] rounded-xl p-2 text-left flex flex-col justify-between active:scale-[0.97] transition-transform cursor-pointer"
                       >
                         <div className="aspect-square bg-[var(--ink-surface-muted)] rounded-lg flex items-center justify-center p-1.5 mb-1.5">
-                          <TattooIllustration artworkKey={design.artworkKey} className="w-14 h-14" />
+                          <TattooIllustration
+                            artworkKey={design.artworkKey}
+                            customImageUrl={design.customImageUrl}
+                            inkPalette={design.inkPalette}
+                            className="w-14 h-14"
+                          />
                         </div>
                         <div>
                           <p className="text-[11px] font-semibold text-[#111111] truncate">
                             {design.title}
                           </p>
-                          <p className="font-mono text-[10px] font-semibold tabular-nums text-[var(--ink-accent)] mt-0.5">
-                            ₹{design.basePrice.toLocaleString('en-IN')}
-                          </p>
+                          <div className="flex items-center justify-between gap-1 mt-0.5">
+                            <p className="font-mono text-[10px] font-semibold tabular-nums text-[var(--ink-accent)]">
+                              ₹{design.basePrice.toLocaleString('en-IN')}
+                            </p>
+                            <span className="text-[9px] text-[#6E6A63]">
+                              {design.inkPalette === 'Black & Grey' ? 'B&W' : 'CLR'}
+                            </span>
+                          </div>
                         </div>
                       </button>
                     ))}
@@ -307,7 +342,13 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
                         <p className="text-[11px] text-[#6E6A63]">Primary Design</p>
                         <select
                           value={selectedDesign.id}
-                          onChange={(e) => setSelectedDesignId(e.target.value)}
+                          onChange={(e) => {
+                            const next = state.designs.find((d) => d.id === e.target.value);
+                            setSelectedDesignId(e.target.value);
+                            if (next) {
+                              setInkMode(next.inkPalette === 'Black & Grey' ? 'bw' : 'color');
+                            }
+                          }}
                           aria-label="Mobile select design"
                           className="text-sm font-semibold bg-transparent focus:outline-none truncate max-w-[210px]"
                         >
@@ -417,10 +458,17 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
                     placement={placement}
                     size={size}
                     artworkKey={selectedDesign.artworkKey}
+                    customImageUrl={selectedDesign.customImageUrl}
+                    inkPalette={selectedDesign.inkPalette}
                     combinedArtworkKeys={[
                       selectedDesign.artworkKey,
                       ...companionDesigns.map((d) => d.artworkKey),
                     ]}
+                    combinedItems={[selectedDesign, ...companionDesigns].map((d) => ({
+                      artworkKey: d.artworkKey,
+                      customImageUrl: d.customImageUrl,
+                      inkPalette: d.inkPalette,
+                    }))}
                     inkMode={inkMode}
                     onChangeInkMode={setInkMode}
                     comboLayout={comboLayout}
@@ -428,24 +476,52 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
                     onSelectPlacement={setPlacement}
                   />
 
-                  {/* Horizontal Placement Chips */}
-                  <div>
-                    <p className="text-xs font-semibold text-[#44403C] mb-2">Body Zone</p>
-                    <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                      {PLACEMENTS.map((p) => (
+                  {/* Body Region Filter & Horizontal Placement Chips */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-[#44403C]">
+                        Body Zone ({ALL_BODY_PLACEMENTS.length})
+                      </p>
+                      <span className="text-[11px] font-medium text-[#991B1B] truncate">
+                        {placement}
+                      </span>
+                    </div>
+                    <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                      {(
+                        ['All', 'Head & Neck', 'Torso', 'Arms & Hands', 'Back', 'Legs & Feet'] as BodyRegionGroup[]
+                      ).map((region) => (
                         <button
-                          key={p}
+                          key={region}
                           type="button"
-                          onClick={() => setPlacement(p)}
-                          className={`px-3.5 min-h-[40px] text-xs font-medium rounded-xl whitespace-nowrap shrink-0 cursor-pointer ${
-                            placement === p
+                          onClick={() => setBodyRegionFilter(region)}
+                          className={`px-2.5 py-1 text-[10px] font-semibold rounded-md whitespace-nowrap shrink-0 cursor-pointer ${
+                            bodyRegionFilter === region
                               ? 'bg-[#111111] text-white'
-                              : 'bg-white border border-[#E5E2DC] text-[#111111]'
+                              : 'bg-white border border-[#E5E2DC] text-[#57534E]'
                           }`}
                         >
-                          {p}
+                          {region}
                         </button>
                       ))}
+                    </div>
+                    <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                      {visiblePlacements.map((p) => {
+                        const extra = state.pricing.placementCharges[p] ?? 0;
+                        return (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => setPlacement(p)}
+                            className={`px-3 min-h-[40px] text-xs font-medium rounded-xl whitespace-nowrap shrink-0 cursor-pointer ${
+                              placement === p
+                                ? 'bg-[#111111] text-white'
+                                : 'bg-white border border-[#E5E2DC] text-[#111111]'
+                            }`}
+                          >
+                            {p}{extra > 0 ? ` (+₹${extra})` : ''}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -840,7 +916,7 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-xs text-[#6E6A63]">
-                        {sheetDesign.category} · {sheetDesign.styleNote}
+                        {sheetDesign.category} · {sheetDesign.inkPalette === 'Black & Grey' ? 'Black & White' : (sheetDesign.inkPalette ?? 'Color')} · {sheetDesign.styleNote}
                       </p>
                       <h3 className="font-display text-2xl font-semibold">
                         {sheetDesign.title}
@@ -857,7 +933,12 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
                   </div>
 
                   <div className="bg-[#F5F3EE] rounded-2xl p-5 flex items-center justify-center">
-                    <TattooIllustration artworkKey={sheetDesign.artworkKey} className="w-36 h-36" />
+                    <TattooIllustration
+                      artworkKey={sheetDesign.artworkKey}
+                      customImageUrl={sheetDesign.customImageUrl}
+                      inkPalette={sheetDesign.inkPalette}
+                      className="w-36 h-36"
+                    />
                   </div>
 
                   <p className="text-xs text-[#44403C] leading-relaxed">
@@ -877,6 +958,7 @@ export const MobileAppView: React.FC<{ onNavigatePlatform?: (p: DemoPlatform) =>
                     type="button"
                     onClick={() => {
                       setSelectedDesignId(sheetDesign.id);
+                      setInkMode(sheetDesign.inkPalette === 'Black & Grey' ? 'bw' : 'color');
                       if (sheetDesign.recommendedPlacements[0]) {
                         setPlacement(sheetDesign.recommendedPlacements[0]);
                       }

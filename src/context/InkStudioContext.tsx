@@ -34,7 +34,7 @@ import {
   UserProfile,
 } from '../types/inkstudio';
 
-const STORAGE_KEY = 'inkstudio_demo_v5';
+const STORAGE_KEY = 'inkstudio_demo_v6';
 
 export function normalizePhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
@@ -96,7 +96,14 @@ function getInitialState(): PersistedState {
           categories: Array.isArray(parsed.categories) ? parsed.categories : SEED_CATEGORIES,
           designs: parsed.designs,
           artists: Array.isArray(parsed.artists) ? parsed.artists : SEED_ARTISTS,
-          pricing: parsed.pricing,
+          pricing: {
+            ...SEED_PRICING,
+            ...parsed.pricing,
+            placementCharges: {
+              ...SEED_PRICING.placementCharges,
+              ...(parsed.pricing.placementCharges ?? {}),
+            },
+          },
           discounts: Array.isArray(parsed.discounts) ? parsed.discounts : SEED_DISCOUNTS,
           appointments: Array.isArray(parsed.appointments)
             ? parsed.appointments

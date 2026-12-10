@@ -14,10 +14,14 @@ import {
   Plus,
   Search,
   Shield,
+  Trash2,
+  Upload,
   Users,
   X,
 } from 'lucide-react';
 import { useInkStudio } from '../context/InkStudioContext';
+import { ALL_BODY_PLACEMENTS } from '../data/seedData';
+import { readUploadedDesignImage } from '../utils/imageUpload';
 import { PhoneAuthPanel } from './PhoneAuthPanel';
 import { ThemePicker } from './ThemePicker';
 import {
@@ -101,16 +105,7 @@ const APPOINTMENT_STATUSES: AppointmentStatus[] = [
   'Cancelled',
 ];
 
-const PLACEMENTS: BodyPlacement[] = [
-  'Wrist',
-  'Forearm',
-  'Upper Arm',
-  'Shoulder',
-  'Back',
-  'Chest',
-  'Leg',
-  'Ankle',
-];
+const PLACEMENTS: BodyPlacement[] = ALL_BODY_PLACEMENTS;
 
 export const AdminWebsite: React.FC = () => {
   const {
@@ -133,6 +128,7 @@ export const AdminWebsite: React.FC = () => {
   const adminScrollRef = React.useRef<HTMLDivElement | null>(null);
   const [module, setModule] = useState<AdminModule>('dashboard');
   const [catFilter, setCatFilter] = useState<'All' | CategoryName>('All');
+  const [inkFilter, setInkFilter] = useState<'All' | 'Color' | 'Black & White'>('All');
 
   const navigateModule = (next: AdminModule) => {
     setModule(next);
@@ -163,10 +159,14 @@ export const AdminWebsite: React.FC = () => {
   const [dTitle, setDTitle] = useState('');
   const [dCategory, setDCategory] = useState<CategoryName>('Minimal');
   const [dStyleNote, setDStyleNote] = useState('');
+  const [dInkPalette, setDInkPalette] = useState<NonNullable<TattooDesign['inkPalette']>>('Full Color');
   const [dArtistId, setDArtistId] = useState(state.artists[0]?.id ?? '');
-  const [dPrice, setDPrice] = useState(2000);
+  const [dPrice, setDPrice] = useState('2000');
   const [dMinutes, setDMinutes] = useState(60);
   const [dArtwork, setDArtwork] = useState<ArtworkKey>('crescent_wave');
+  const [dCustomImageUrl, setDCustomImageUrl] = useState<string | undefined>(undefined);
+  const [dImageFileName, setDImageFileName] = useState<string>('');
+  const [dRecommendedPlacements, setDRecommendedPlacements] = useState<BodyPlacement[]>(['Forearm', 'Upper Arm']);
   const [dDesc, setDDesc] = useState('');
 
   // Pricing & Discount form state
@@ -248,6 +248,11 @@ export const AdminWebsite: React.FC = () => {
     });
   }, [state.enquiries, enqSearch, enqStatusFilter]);
 
+  const selectedDesignArtist = useMemo(
+    () => state.artists.find((a) => a.id === dArtistId) ?? state.artists[0],
+    [state.artists, dArtistId]
+  );
+
   const openPaymentModalFor = (apt: Appointment) => {
     const remaining = Math.max(0, apt.quote.total - apt.totalPaid);
     setPayAptId(apt.id);
@@ -264,23 +269,56 @@ export const AdminWebsite: React.FC = () => {
       setDTitle(design.title);
       setDCategory(design.category);
       setDStyleNote(design.styleNote);
+      setDInkPalette(design.inkPalette ?? 'Full Color');
       setDArtistId(design.artistId);
-      setDPrice(design.basePrice);
+      setDPrice(String(design.basePrice));
       setDMinutes(design.estimatedMinutes);
       setDArtwork(design.artworkKey);
+      setDCustomImageUrl(design.customImageUrl);
+      setDImageFileName(design.customImageUrl ? 'Attached Design Image' : '');
+      setDRecommendedPlacements(
+        design.recommendedPlacements?.length ? design.recommendedPlacements : ['Forearm', 'Upper Arm']
+      );
       setDDesc(design.description);
     } else {
       setEditingDesignId(undefined);
       setDTitle('');
       setDCategory('Minimal');
       setDStyleNote('Fine-Line Studio Flash');
+      setDInkPalette('Full Color');
       setDArtistId(state.artists[0]?.id ?? '');
-      setDPrice(2500);
+      setDPrice('2500');
       setDMinutes(75);
       setDArtwork('crescent_wave');
+      setDCustomImageUrl(undefined);
+      setDImageFileName('');
+      setDRecommendedPlacements(['Forearm', 'Upper Arm']);
       setDDesc('');
     }
     setDesignModalOpen(true);
+  };
+
+  const handleDesignImageAttach = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const optimizedDataUrl = await readUploadedDesignImage(file);
+      setDCustomImageUrl(optimizedDataUrl);
+      setDImageFileName(file.name);
+      if (!dTitle.trim()) {
+        const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+        if (cleanName) setDTitle(cleanName);
+      }
+    } catch {
+      // Ignore unreadable file errors
+    }
+    e.target.value = '';
+  };
+
+  const toggleRecommendedPlacement = (pl: BodyPlacement) => {
+    setDRecommendedPlacements((prev) =>
+      prev.includes(pl) ? prev.filter((item) => item !== pl) : [...prev, pl]
+    );
   };
 
   const handleSaveDesign = (e: React.FormEvent) => {
@@ -291,13 +329,16 @@ export const AdminWebsite: React.FC = () => {
       title: dTitle.trim(),
       category: dCategory,
       styleNote: dStyleNote.trim() || 'Studio Flash',
+      inkPalette: dInkPalette,
       artistId: dArtistId,
       description: dDesc.trim() || 'Custom studio tattoo flash composition.',
       artworkKey: dArtwork,
+      customImageUrl: dCustomImageUrl,
       basePrice: Number(dPrice) || 2000,
       estimatedMinutes: Number(dMinutes) || 60,
       active: true,
-      recommendedPlacements: ['Forearm', 'Upper Arm'],
+      recommendedPlacements:
+        dRecommendedPlacements.length > 0 ? dRecommendedPlacements : ['Forearm', 'Upper Arm'],
     });
     setDesignModalOpen(false);
   };
@@ -982,24 +1023,42 @@ export const AdminWebsite: React.FC = () => {
           {/* 4. DESIGN CATALOGUE */}
           {module === 'catalogue' && (
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                  {(
-                    ['All', 'Minimal', 'Floral', 'Geometric', 'Traditional', 'Realistic'] as const
-                  ).map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setCatFilter(cat)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
-                        catFilter === cat
-                          ? 'bg-[#111111] text-white'
-                          : 'bg-white border border-[#E5E2DC] text-[#57534E]'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    {(
+                      ['All', 'Minimal', 'Floral', 'Geometric', 'Traditional', 'Realistic'] as const
+                    ).map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setCatFilter(cat)}
+                        className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
+                          catFilter === cat
+                            ? 'bg-[#111111] text-white'
+                            : 'bg-white border border-[#E5E2DC] text-[#57534E]'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1 bg-[#ECE9E2] p-0.5 rounded-md">
+                    {(['All', 'Color', 'Black & White'] as const).map((ink) => (
+                      <button
+                        key={ink}
+                        type="button"
+                        onClick={() => setInkFilter(ink)}
+                        className={`px-2.5 py-1 text-xs font-medium rounded cursor-pointer ${
+                          inkFilter === ink
+                            ? 'bg-white text-[#111111] shadow-xs'
+                            : 'text-[#57534E]'
+                        }`}
+                      >
+                        {ink}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -1013,8 +1072,14 @@ export const AdminWebsite: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                 {state.designs
                   .filter((d) => catFilter === 'All' || d.category === catFilter)
+                  .filter((d) => {
+                    if (inkFilter === 'Black & White') return d.inkPalette === 'Black & Grey';
+                    if (inkFilter === 'Color') return d.inkPalette !== 'Black & Grey';
+                    return true;
+                  })
                   .map((design) => {
                     const artist = state.artists.find((a) => a.id === design.artistId);
+                    const isBw = design.inkPalette === 'Black & Grey';
                     return (
                       <div
                         key={design.id}
@@ -1022,13 +1087,18 @@ export const AdminWebsite: React.FC = () => {
                           design.active ? 'border-[#E5E2DC]' : 'border-[#E5E2DC] opacity-60'
                         }`}
                       >
-                        <div className="w-14 h-14 bg-[#F5F3EE] rounded-md flex items-center justify-center shrink-0">
-                          <TattooIllustration artworkKey={design.artworkKey} className="w-11 h-11" />
+                        <div className="w-14 h-14 bg-[#F5F3EE] rounded-md flex items-center justify-center shrink-0 overflow-hidden p-1">
+                          <TattooIllustration
+                            artworkKey={design.artworkKey}
+                            customImageUrl={design.customImageUrl}
+                            inkPalette={design.inkPalette}
+                            className="w-11 h-11"
+                          />
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-1.5">
                             <span className="text-[10px] text-[#6E6A63] truncate">
-                              {design.category} · {design.active ? 'Active' : 'Off'}
+                              {design.category} · {isBw ? 'B&W' : 'Color'} · {design.active ? 'Active' : 'Off'}
                             </span>
                             <span className="font-mono text-xs font-semibold tabular-nums">
                               ₹{design.basePrice.toLocaleString('en-IN')}
@@ -1036,7 +1106,10 @@ export const AdminWebsite: React.FC = () => {
                           </div>
                           <h3 className="text-xs font-semibold truncate mt-0.5">{design.title}</h3>
                           <p className="text-[11px] text-[#6E6A63] truncate">
-                            {artist?.name.split(' ')[0]} · {design.estimatedMinutes}m
+                            {artist?.name ?? 'Studio Artist'} · {design.estimatedMinutes}m
+                          </p>
+                          <p className="text-[10px] text-[#6E6A63] truncate">
+                            Specialties: {(artist?.specialties ?? [design.category]).join(', ')}
                           </p>
                           <div className="mt-2 flex items-center gap-1.5">
                             <button
@@ -1705,7 +1778,7 @@ export const AdminWebsite: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveDesign}
-            className="bg-white border border-[#E5E2DC] rounded-xl max-w-lg w-full p-6 space-y-4"
+            className="bg-white border border-[#E5E2DC] rounded-xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold">
@@ -1719,6 +1792,59 @@ export const AdminWebsite: React.FC = () => {
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {/* Design Image Attachment Upload + Live Preview */}
+            <div className="bg-[#FAF9F7] border border-[#E5E2DC] rounded-lg p-3.5 flex flex-col sm:flex-row items-center gap-4">
+              <div className="w-24 h-24 bg-white border border-[#E5E2DC] rounded-lg flex items-center justify-center p-2 shrink-0 overflow-hidden">
+                <TattooIllustration
+                  artworkKey={dArtwork}
+                  customImageUrl={dCustomImageUrl}
+                  inkPalette={dInkPalette}
+                  className="w-full h-full"
+                />
+              </div>
+              <div className="flex-1 space-y-2 text-center sm:text-left">
+                <div>
+                  <p className="text-xs font-semibold text-[#111111]">
+                    Design Image Attachment
+                  </p>
+                  <p className="text-[11px] text-[#6E6A63]">
+                    Upload PNG, JPG, WebP, or SVG artwork for this design, or use a studio flash motif below.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#111111] text-white rounded-md hover:bg-[#991B1B] transition-colors cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{dCustomImageUrl ? 'Replace Image' : 'Attach Design Image'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleDesignImageAttach}
+                      className="hidden"
+                    />
+                  </label>
+                  {dCustomImageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDCustomImageUrl(undefined);
+                        setDImageFileName('');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium border border-[#D6D3CD] text-[#991B1B] rounded-md hover:border-[#991B1B] cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Remove</span>
+                    </button>
+                  )}
+                </div>
+                {dImageFileName && (
+                  <p className="text-[11px] font-mono text-[#166534] truncate">
+                    Attached: {dImageFileName}
+                  </p>
+                )}
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold mb-1">Title</label>
@@ -1746,14 +1872,17 @@ export const AdminWebsite: React.FC = () => {
                 </select>
               </div>
             </div>
+
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-semibold mb-1">Base Price (₹)</label>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
                   required
                   value={dPrice}
-                  onChange={(e) => setDPrice(Number(e.target.value))}
+                  onChange={(e) => setDPrice(e.target.value.replace(/[^\d]/g, ''))}
+                  placeholder="e.g. 2500"
                   className="w-full px-3 py-2 text-sm font-mono border border-[#D6D3CD] rounded-md"
                 />
               </div>
@@ -1768,7 +1897,27 @@ export const AdminWebsite: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Flash Motif</label>
+                <label className="block text-xs font-semibold mb-1">Ink Style</label>
+                <select
+                  value={dInkPalette ?? 'Full Color'}
+                  onChange={(e) =>
+                    setDInkPalette(e.target.value as NonNullable<TattooDesign['inkPalette']>)
+                  }
+                  className="w-full px-3 py-2 text-sm bg-white border border-[#D6D3CD] rounded-md"
+                >
+                  <option value="Full Color">Full Color</option>
+                  <option value="Watercolor">Watercolor</option>
+                  <option value="Black & Grey">Black &amp; White (B&amp;G)</option>
+                  <option value="Black & Gold">Black &amp; Gold</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">
+                  Fallback Flash Motif
+                </label>
                 <select
                   value={dArtwork}
                   onChange={(e) => setDArtwork(e.target.value as ArtworkKey)}
@@ -1781,10 +1930,8 @@ export const AdminWebsite: React.FC = () => {
                   ))}
                 </select>
               </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold mb-1">Artist</label>
+                <label className="block text-xs font-semibold mb-1">Lead Artist</label>
                 <select
                   value={dArtistId}
                   onChange={(e) => setDArtistId(e.target.value)}
@@ -1792,7 +1939,7 @@ export const AdminWebsite: React.FC = () => {
                 >
                   {state.artists.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name}
+                      {a.name} ({a.specialties.join(', ')})
                     </option>
                   ))}
                 </select>
@@ -1808,6 +1955,52 @@ export const AdminWebsite: React.FC = () => {
                 />
               </div>
             </div>
+
+            {selectedDesignArtist && (
+              <div className="bg-[#FAF9F7] border border-[#E5E2DC] rounded-lg px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div>
+                  <span className="font-semibold text-[#111111]">
+                    {selectedDesignArtist.name}
+                  </span>
+                  <span className="text-[#6E6A63]"> · {selectedDesignArtist.roleTitle}</span>
+                  <p className="text-[11px] text-[#44403C] mt-0.5">
+                    Specialties:{' '}
+                    <span className="font-medium text-[#991B1B]">
+                      {selectedDesignArtist.specialties.join(' · ')}
+                    </span>
+                  </p>
+                </div>
+                <span className="text-[11px] font-mono text-[#6E6A63] shrink-0">
+                  {selectedDesignArtist.experienceYears} yrs · {selectedDesignArtist.workingHours}
+                </span>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold mb-1.5">
+                Recommended Body Placements ({dRecommendedPlacements.length} selected)
+              </label>
+              <div className="max-h-28 overflow-y-auto border border-[#E5E2DC] rounded-md p-2 flex flex-wrap gap-1.5 bg-[#FAF9F7]">
+                {PLACEMENTS.map((pl) => {
+                  const active = dRecommendedPlacements.includes(pl);
+                  return (
+                    <button
+                      key={pl}
+                      type="button"
+                      onClick={() => toggleRecommendedPlacement(pl)}
+                      className={`px-2 py-1 text-[11px] rounded border cursor-pointer ${
+                        active
+                          ? 'bg-[#111111] text-white border-[#111111]'
+                          : 'bg-white text-[#57534E] border-[#D6D3CD] hover:border-[#111111]'
+                      }`}
+                    >
+                      {pl}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs font-semibold mb-1">Description</label>
               <textarea
@@ -1936,6 +2129,7 @@ export const AdminWebsite: React.FC = () => {
           </form>
         </div>
       )}
+
     </div>
   );
 };

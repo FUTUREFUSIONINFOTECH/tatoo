@@ -16,14 +16,33 @@ export type CategoryName =
   | 'Realistic';
 
 export type BodyPlacement =
-  | 'Wrist'
-  | 'Forearm'
-  | 'Upper Arm'
-  | 'Shoulder'
-  | 'Back'
+  | 'Behind Ear'
+  | 'Neck'
+  | 'Nape (Back Neck)'
+  | 'Collarbone'
   | 'Chest'
+  | 'Sternum'
+  | 'Ribs / Side'
+  | 'Stomach / Abdomen'
+  | 'Shoulder'
+  | 'Upper Arm'
+  | 'Inner Bicep'
+  | 'Elbow'
+  | 'Forearm'
+  | 'Wrist'
+  | 'Hand / Fingers'
+  | 'Upper Back'
+  | 'Shoulder Blade'
+  | 'Back'
+  | 'Spine'
+  | 'Lower Back'
+  | 'Hip / Waist'
+  | 'Thigh'
+  | 'Knee'
   | 'Leg'
-  | 'Ankle';
+  | 'Calf / Shin'
+  | 'Ankle'
+  | 'Foot / Toe';
 
 export type TattooSize = 'Small' | 'Medium' | 'Large';
 
@@ -100,6 +119,7 @@ export interface TattooDesign {
   artistId: string;
   description: string;
   artworkKey: ArtworkKey;
+  customImageUrl?: string;
   basePrice: number;
   estimatedMinutes: number;
   popularity: number;

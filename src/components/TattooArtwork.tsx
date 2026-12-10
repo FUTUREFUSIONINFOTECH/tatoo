@@ -13,6 +13,7 @@ import {
   ComboLayout,
   InkMode,
   ModelGender,
+  TattooDesign,
   TattooSize,
 } from '../types/inkstudio';
 import menFrontImg from '../assets/images/model_men_front_torso_1796708687882.jpg';
@@ -22,21 +23,49 @@ import womenFrontImg from '../assets/images/model_women_front_modest_17967095743
 import womenBackImg from '../assets/images/model_women_back_modest_1796709575461.jpg';
 import womenLegImg from '../assets/images/model_women_leg_modest_1796709574261.jpg';
 
+export interface TattooArtworkItem {
+  artworkKey: ArtworkKey;
+  customImageUrl?: string;
+  inkPalette?: TattooDesign['inkPalette'];
+}
+
 interface TattooIllustrationProps {
   artworkKey: ArtworkKey;
+  customImageUrl?: string;
+  inkPalette?: TattooDesign['inkPalette'];
+  isBlackAndWhite?: boolean;
   className?: string;
 }
 
 export const TattooIllustration: React.FC<TattooIllustrationProps> = ({
   artworkKey,
+  customImageUrl,
+  inkPalette,
+  isBlackAndWhite = false,
   className = 'w-full h-full',
 }) => {
   const uid = useId().replace(/:/g, '');
   const g1 = `g1_${uid}`;
   const g2 = `g2_${uid}`;
   const g3 = `g3_${uid}`;
+  const bwClass =
+    isBlackAndWhite || inkPalette === 'Black & Grey'
+      ? 'grayscale contrast-125 brightness-95'
+      : '';
 
-  switch (artworkKey) {
+  if (customImageUrl) {
+    return (
+      <img
+        src={customImageUrl}
+        alt="Tattoo flash artwork"
+        className={`${className} ${bwClass} object-contain select-none`}
+        draggable={false}
+      />
+    );
+  }
+
+  const renderSvg = () => {
+    switch (artworkKey) {
     case 'crescent_wave':
       return (
         <svg viewBox="0 0 200 200" fill="none" className={className} aria-hidden="true">
@@ -503,27 +532,39 @@ export const TattooIllustration: React.FC<TattooIllustrationProps> = ({
         </svg>
       );
 
-    case 'indigo_crane':
-      return (
-        <svg viewBox="0 0 200 200" fill="none" className={className} aria-hidden="true">
-          <defs>
-            <linearGradient id={g1} x1="40" y1="45" x2="155" y2="145" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#38BDF8" />
-              <stop offset="55%" stopColor="#1D4ED8" />
-              <stop offset="100%" stopColor="#1E1B4B" />
-            </linearGradient>
-          </defs>
-          <circle cx="116" cy="74" r="32" fill="#EF4444" fillOpacity="0.85" />
-          <path d="M38 118C62 94 86 96 106 104C122 80 144 58 164 48C144 82 128 106 108 122C94 138 78 148 58 154L74 128Z" fill={`url(#${g1})`} stroke="#18181B" strokeWidth="2" strokeLinejoin="round" />
-          <path d="M108 122L152 132L122 108" fill="#E0F2FE" stroke="#18181B" strokeWidth="1.8" />
-          <circle cx="140" cy="64" r="3" fill="#FEF08A" />
-        </svg>
-      );
+      case 'indigo_crane':
+        return (
+          <svg viewBox="0 0 200 200" fill="none" className={className} aria-hidden="true">
+            <defs>
+              <linearGradient id={g1} x1="40" y1="45" x2="155" y2="145" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#38BDF8" />
+                <stop offset="55%" stopColor="#1D4ED8" />
+                <stop offset="100%" stopColor="#1E1B4B" />
+              </linearGradient>
+            </defs>
+            <circle cx="116" cy="74" r="32" fill="#EF4444" fillOpacity="0.85" />
+            <path d="M38 118C62 94 86 96 106 104C122 80 144 58 164 48C144 82 128 106 108 122C94 138 78 148 58 154L74 128Z" fill={`url(#${g1})`} stroke="#18181B" strokeWidth="2" strokeLinejoin="round" />
+            <path d="M108 122L152 132L122 108" fill="#E0F2FE" stroke="#18181B" strokeWidth="1.8" />
+            <circle cx="140" cy="64" r="3" fill="#FEF08A" />
+          </svg>
+        );
+    }
+  };
+
+  if (!bwClass) {
+    return renderSvg();
   }
+
+  return (
+    <div className={`${className} ${bwClass} flex items-center justify-center`}>
+      {renderSvg()}
+    </div>
+  );
 };
 
 interface CombinedTattooCanvasProps {
-  artworkKeys: ArtworkKey[];
+  artworkKeys?: ArtworkKey[];
+  items?: TattooArtworkItem[];
   inkMode?: InkMode;
   comboLayout?: ComboLayout;
   className?: string;
@@ -531,17 +572,27 @@ interface CombinedTattooCanvasProps {
 
 export const CombinedTattooCanvas: React.FC<CombinedTattooCanvasProps> = ({
   artworkKeys,
+  items,
   inkMode = 'color',
   comboLayout = 'layered',
   className = 'w-full h-full',
 }) => {
-  const uniqueKeys = artworkKeys.slice(0, 3);
+  const resolvedItems: TattooArtworkItem[] = (
+    items && items.length > 0
+      ? items
+      : (artworkKeys ?? []).map((k) => ({ artworkKey: k }))
+  ).slice(0, 3);
   const filterClass = inkMode === 'bw' ? 'grayscale contrast-125' : '';
 
-  if (uniqueKeys.length <= 1) {
+  if (resolvedItems.length <= 1) {
+    const first = resolvedItems[0] ?? { artworkKey: 'crescent_wave' as ArtworkKey };
     return (
-      <div className={`${className} ${filterClass}`}>
-        <TattooIllustration artworkKey={uniqueKeys[0] ?? 'crescent_wave'} />
+      <div className={`${className} ${filterClass} flex items-center justify-center`}>
+        <TattooIllustration
+          artworkKey={first.artworkKey}
+          customImageUrl={first.customImageUrl}
+          inkPalette={first.inkPalette}
+        />
       </div>
     );
   }
@@ -551,17 +602,21 @@ export const CombinedTattooCanvas: React.FC<CombinedTattooCanvasProps> = ({
       <div
         className={`${className} ${filterClass} flex flex-col items-center justify-center`}
       >
-        {uniqueKeys.map((k, idx) => (
+        {resolvedItems.map((item, idx) => (
           <div
-            key={`${k}-${idx}`}
+            key={`${item.artworkKey}-${idx}`}
             className="flex items-center justify-center"
             style={{
               width: idx === 0 ? '62%' : '48%',
-              height: `${Math.round(100 / uniqueKeys.length)}%`,
+              height: `${Math.round(100 / resolvedItems.length)}%`,
               marginTop: idx === 0 ? 0 : '-6%',
             }}
           >
-            <TattooIllustration artworkKey={k} />
+            <TattooIllustration
+              artworkKey={item.artworkKey}
+              customImageUrl={item.customImageUrl}
+              inkPalette={item.inkPalette}
+            />
           </div>
         ))}
       </div>
@@ -573,17 +628,21 @@ export const CombinedTattooCanvas: React.FC<CombinedTattooCanvasProps> = ({
       <div
         className={`${className} ${filterClass} flex items-center justify-center`}
       >
-        {uniqueKeys.map((k, idx) => (
+        {resolvedItems.map((item, idx) => (
           <div
-            key={`${k}-${idx}`}
+            key={`${item.artworkKey}-${idx}`}
             className="flex items-center justify-center"
             style={{
-              width: `${Math.round(100 / uniqueKeys.length)}%`,
+              width: `${Math.round(100 / resolvedItems.length)}%`,
               height: idx === 0 ? '70%' : '56%',
               marginLeft: idx === 0 ? 0 : '-6%',
             }}
           >
-            <TattooIllustration artworkKey={k} />
+            <TattooIllustration
+              artworkKey={item.artworkKey}
+              customImageUrl={item.customImageUrl}
+              inkPalette={item.inkPalette}
+            />
           </div>
         ))}
       </div>
@@ -593,18 +652,30 @@ export const CombinedTattooCanvas: React.FC<CombinedTattooCanvasProps> = ({
   // Default: 'layered' bespoke composition
   return (
     <div className={`${className} ${filterClass} relative flex items-center justify-center`}>
-      {uniqueKeys[1] && (
+      {resolvedItems[1] && (
         <div className="absolute -top-2 -right-2 w-[56%] h-[56%] opacity-90 rotate-6">
-          <TattooIllustration artworkKey={uniqueKeys[1]} />
+          <TattooIllustration
+            artworkKey={resolvedItems[1].artworkKey}
+            customImageUrl={resolvedItems[1].customImageUrl}
+            inkPalette={resolvedItems[1].inkPalette}
+          />
         </div>
       )}
-      {uniqueKeys[2] && (
+      {resolvedItems[2] && (
         <div className="absolute -bottom-2 -left-2 w-[50%] h-[50%] opacity-90 -rotate-6">
-          <TattooIllustration artworkKey={uniqueKeys[2]} />
+          <TattooIllustration
+            artworkKey={resolvedItems[2].artworkKey}
+            customImageUrl={resolvedItems[2].customImageUrl}
+            inkPalette={resolvedItems[2].inkPalette}
+          />
         </div>
       )}
       <div className="relative z-10 w-[72%] h-[72%]">
-        <TattooIllustration artworkKey={uniqueKeys[0]} />
+        <TattooIllustration
+          artworkKey={resolvedItems[0].artworkKey}
+          customImageUrl={resolvedItems[0].customImageUrl}
+          inkPalette={resolvedItems[0].inkPalette}
+        />
       </div>
     </div>
   );
@@ -614,7 +685,10 @@ interface BodyPlacementPreviewProps {
   placement: BodyPlacement;
   size: TattooSize;
   artworkKey: ArtworkKey;
+  customImageUrl?: string;
+  inkPalette?: TattooDesign['inkPalette'];
   combinedArtworkKeys?: ArtworkKey[];
+  combinedItems?: TattooArtworkItem[];
   inkMode?: InkMode;
   onChangeInkMode?: (mode: InkMode) => void;
   comboLayout?: ComboLayout;
@@ -704,24 +778,62 @@ const PLACEMENT_COORDS_BY_GENDER: Record<
   >
 > = {
   men: {
-    Chest: { angle: 'front', x: 40, y: 40, defaultZoom: 1.5, basePx: 68 },
-    Shoulder: { angle: 'front', x: 27, y: 36, defaultZoom: 1.65, basePx: 54 },
-    'Upper Arm': { angle: 'front', x: 24.5, y: 47, defaultZoom: 1.75, basePx: 52 },
-    Forearm: { angle: 'front', x: 22.5, y: 60, defaultZoom: 1.9, basePx: 46 },
-    Wrist: { angle: 'front', x: 22, y: 71, defaultZoom: 2.15, basePx: 34 },
-    Back: { angle: 'back', x: 50, y: 37, defaultZoom: 1.45, basePx: 82 },
-    Leg: { angle: 'leg', x: 36, y: 60, defaultZoom: 1.65, basePx: 62 },
-    Ankle: { angle: 'leg', x: 37, y: 86, defaultZoom: 2.05, basePx: 40 },
+    'Behind Ear': { angle: 'front', x: 40.5, y: 18.5, defaultZoom: 2.3, basePx: 26 },
+    Neck: { angle: 'front', x: 50, y: 28.5, defaultZoom: 2.0, basePx: 36 },
+    'Nape (Back Neck)': { angle: 'back', x: 50, y: 24.5, defaultZoom: 2.1, basePx: 36 },
+    Collarbone: { angle: 'front', x: 61, y: 33.5, defaultZoom: 1.75, basePx: 44 },
+    Chest: { angle: 'front', x: 40, y: 40, defaultZoom: 1.5, basePx: 64 },
+    Sternum: { angle: 'front', x: 50, y: 43.5, defaultZoom: 1.65, basePx: 50 },
+    'Ribs / Side': { angle: 'front', x: 64.5, y: 53, defaultZoom: 1.7, basePx: 50 },
+    'Stomach / Abdomen': { angle: 'front', x: 50, y: 58.5, defaultZoom: 1.55, basePx: 60 },
+    Shoulder: { angle: 'front', x: 26.5, y: 36, defaultZoom: 1.7, basePx: 50 },
+    'Upper Arm': { angle: 'front', x: 23.5, y: 46.5, defaultZoom: 1.8, basePx: 48 },
+    'Inner Bicep': { angle: 'front', x: 68.5, y: 48.5, defaultZoom: 1.85, basePx: 42 },
+    Elbow: { angle: 'front', x: 77.5, y: 55.5, defaultZoom: 2.0, basePx: 36 },
+    Forearm: { angle: 'front', x: 22.5, y: 61.5, defaultZoom: 1.9, basePx: 44 },
+    Wrist: { angle: 'front', x: 22, y: 72.5, defaultZoom: 2.15, basePx: 32 },
+    'Hand / Fingers': { angle: 'front', x: 23.5, y: 84, defaultZoom: 2.3, basePx: 28 },
+    'Upper Back': { angle: 'back', x: 50, y: 32, defaultZoom: 1.55, basePx: 68 },
+    'Shoulder Blade': { angle: 'back', x: 37, y: 37.5, defaultZoom: 1.65, basePx: 52 },
+    Back: { angle: 'back', x: 62, y: 40, defaultZoom: 1.45, basePx: 74 },
+    Spine: { angle: 'back', x: 50, y: 47, defaultZoom: 1.6, basePx: 58 },
+    'Lower Back': { angle: 'back', x: 50, y: 59, defaultZoom: 1.65, basePx: 62 },
+    'Hip / Waist': { angle: 'leg', x: 32, y: 14, defaultZoom: 1.75, basePx: 48 },
+    Thigh: { angle: 'leg', x: 38, y: 41, defaultZoom: 1.65, basePx: 58 },
+    Knee: { angle: 'leg', x: 36.5, y: 53, defaultZoom: 1.85, basePx: 44 },
+    Leg: { angle: 'leg', x: 36, y: 65, defaultZoom: 1.65, basePx: 56 },
+    'Calf / Shin': { angle: 'leg', x: 64, y: 67, defaultZoom: 1.75, basePx: 52 },
+    Ankle: { angle: 'leg', x: 37, y: 86, defaultZoom: 2.05, basePx: 38 },
+    'Foot / Toe': { angle: 'leg', x: 34.5, y: 94, defaultZoom: 2.25, basePx: 32 },
   },
   women: {
-    Chest: { angle: 'front', x: 50, y: 33.5, defaultZoom: 1.65, basePx: 46 },
-    Shoulder: { angle: 'front', x: 26, y: 42, defaultZoom: 1.75, basePx: 48 },
-    'Upper Arm': { angle: 'front', x: 22.5, y: 52, defaultZoom: 1.85, basePx: 44 },
-    Forearm: { angle: 'front', x: 20.5, y: 66, defaultZoom: 2.0, basePx: 40 },
-    Wrist: { angle: 'front', x: 19.5, y: 76, defaultZoom: 2.25, basePx: 32 },
-    Back: { angle: 'back', x: 37.5, y: 47, defaultZoom: 1.6, basePx: 54 },
-    Leg: { angle: 'leg', x: 39, y: 74, defaultZoom: 1.85, basePx: 46 },
-    Ankle: { angle: 'leg', x: 40, y: 84, defaultZoom: 2.15, basePx: 36 },
+    'Behind Ear': { angle: 'front', x: 40, y: 22.5, defaultZoom: 2.3, basePx: 24 },
+    Neck: { angle: 'front', x: 50, y: 33.5, defaultZoom: 2.0, basePx: 34 },
+    'Nape (Back Neck)': { angle: 'back', x: 50, y: 36, defaultZoom: 2.1, basePx: 34 },
+    Collarbone: { angle: 'front', x: 61, y: 38, defaultZoom: 1.8, basePx: 40 },
+    Chest: { angle: 'front', x: 50, y: 44, defaultZoom: 1.65, basePx: 46 },
+    Sternum: { angle: 'front', x: 50, y: 52, defaultZoom: 1.7, basePx: 44 },
+    'Ribs / Side': { angle: 'front', x: 66, y: 58, defaultZoom: 1.75, basePx: 44 },
+    'Stomach / Abdomen': { angle: 'front', x: 50, y: 68, defaultZoom: 1.65, basePx: 50 },
+    Shoulder: { angle: 'front', x: 25.5, y: 43, defaultZoom: 1.75, basePx: 44 },
+    'Upper Arm': { angle: 'front', x: 22.5, y: 53, defaultZoom: 1.85, basePx: 42 },
+    'Inner Bicep': { angle: 'front', x: 73, y: 54, defaultZoom: 1.9, basePx: 38 },
+    Elbow: { angle: 'front', x: 79.5, y: 62, defaultZoom: 2.05, basePx: 34 },
+    Forearm: { angle: 'front', x: 20.5, y: 68.5, defaultZoom: 2.0, basePx: 38 },
+    Wrist: { angle: 'front', x: 22, y: 77, defaultZoom: 2.25, basePx: 30 },
+    'Hand / Fingers': { angle: 'front', x: 24, y: 83, defaultZoom: 2.35, basePx: 26 },
+    'Upper Back': { angle: 'back', x: 50, y: 43, defaultZoom: 1.6, basePx: 54 },
+    'Shoulder Blade': { angle: 'back', x: 36.5, y: 48, defaultZoom: 1.7, basePx: 46 },
+    Back: { angle: 'back', x: 63, y: 48, defaultZoom: 1.6, basePx: 50 },
+    Spine: { angle: 'back', x: 50, y: 56, defaultZoom: 1.65, basePx: 50 },
+    'Lower Back': { angle: 'back', x: 50, y: 74, defaultZoom: 1.7, basePx: 54 },
+    'Hip / Waist': { angle: 'leg', x: 33, y: 14, defaultZoom: 1.8, basePx: 44 },
+    Thigh: { angle: 'leg', x: 39, y: 34, defaultZoom: 1.7, basePx: 52 },
+    Knee: { angle: 'leg', x: 39, y: 56, defaultZoom: 1.9, basePx: 40 },
+    Leg: { angle: 'leg', x: 40, y: 72, defaultZoom: 1.85, basePx: 44 },
+    'Calf / Shin': { angle: 'leg', x: 58, y: 72, defaultZoom: 1.85, basePx: 44 },
+    Ankle: { angle: 'leg', x: 42, y: 84, defaultZoom: 2.15, basePx: 34 },
+    'Foot / Toe': { angle: 'leg', x: 41, y: 91, defaultZoom: 2.3, basePx: 30 },
   },
 };
 
@@ -735,7 +847,10 @@ export const BodyPlacementPreview: React.FC<BodyPlacementPreviewProps> = ({
   placement,
   size,
   artworkKey,
+  customImageUrl,
+  inkPalette,
   combinedArtworkKeys,
+  combinedItems,
   inkMode = 'color',
   onChangeInkMode,
   comboLayout = 'layered',
@@ -799,10 +914,14 @@ export const BodyPlacementPreview: React.FC<BodyPlacementPreviewProps> = ({
     }
   }, [activeSrc]);
 
-  const activeArtworks: ArtworkKey[] =
-    combinedArtworkKeys && combinedArtworkKeys.length > 0
-      ? combinedArtworkKeys
-      : [artworkKey];
+  const activeItems: TattooArtworkItem[] =
+    combinedItems && combinedItems.length > 0
+      ? combinedItems
+      : combinedArtworkKeys && combinedArtworkKeys.length > 0
+        ? combinedArtworkKeys.map((k, idx) =>
+            idx === 0 ? { artworkKey: k, customImageUrl, inkPalette } : { artworkKey: k }
+          )
+        : [{ artworkKey, customImageUrl, inkPalette }];
 
   const sizeSpec = SIZE_MULTIPLIER[size];
   const tattooPx = Math.round(coord.basePx * sizeSpec.mult * (fineScale / 100));
@@ -915,19 +1034,19 @@ export const BodyPlacementPreview: React.FC<BodyPlacementPreviewProps> = ({
       {/* Realistic Zoomable Model Photo Viewport */}
       <div
         ref={stageRef}
-        className="relative w-full h-[340px] sm:h-[440px] bg-[#E5E1D8] overflow-hidden select-none"
+        className="relative w-full h-[380px] sm:h-[480px] bg-[#C5C0B7] overflow-hidden select-none flex items-center justify-center"
       >
         {/* Subtle studio shimmer backdrop while image is loading (image stays hidden until ready) */}
         {!imgLoaded && !imgError && (
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-br from-[#EBE7DF] via-[#F4F1EA] to-[#DFDAD0] animate-pulse"
+            className="absolute inset-0 bg-gradient-to-br from-[#D6D1C8] via-[#E3DFD7] to-[#C6C1B8] animate-pulse"
           />
         )}
 
-        {/* Zoomed Container centered on the selected placement */}
+        {/* Zoomed Container centered on the selected placement inside exact 3:4 model frame */}
         <div
-          className="w-full h-full relative transition-transform duration-200 ease-out"
+          className={`${uploadedPhotoUrl ? 'w-full h-full' : 'aspect-[3/4] h-full'} relative transition-transform duration-200 ease-out`}
           style={{
             transform: `scale(${zoom})`,
             transformOrigin: uploadedPhotoUrl ? '50% 50%' : `${coord.x}% ${coord.y}%`,
@@ -966,7 +1085,7 @@ export const BodyPlacementPreview: React.FC<BodyPlacementPreviewProps> = ({
                   setImgLoaded(false);
                 }
               }}
-              className={`w-full h-full object-cover object-center transition-opacity duration-200 ${
+              className={`w-full h-full ${uploadedPhotoUrl ? 'object-contain' : 'object-cover object-center'} transition-opacity duration-200 ${
                 imgLoaded ? 'opacity-100 visible' : 'opacity-0 invisible pointer-events-none'
               }`}
               draggable={false}
@@ -1004,7 +1123,7 @@ export const BodyPlacementPreview: React.FC<BodyPlacementPreviewProps> = ({
                   type="button"
                   onClick={() => onSelectPlacement(zoneKey)}
                   style={{ left: `${zCoord.x}%`, top: `${zCoord.y}%` }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 px-2 py-0.5 rounded-full bg-white/90 text-[#111111] border border-[#111111]/40 text-[10px] font-semibold shadow-sm hover:bg-[#111111] hover:text-white cursor-pointer whitespace-nowrap"
+                  className="absolute -translate-x-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-full bg-white/90 text-[#111111] border border-[#111111]/40 text-[9px] font-semibold shadow-sm hover:bg-[#111111] hover:text-white cursor-pointer whitespace-nowrap"
                 >
                   {zoneKey}
                 </button>
@@ -1032,7 +1151,7 @@ export const BodyPlacementPreview: React.FC<BodyPlacementPreviewProps> = ({
               }`}
             >
               <CombinedTattooCanvas
-                artworkKeys={activeArtworks}
+                items={activeItems}
                 inkMode={effectiveInkMode}
                 comboLayout={comboLayout}
               />

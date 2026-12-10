@@ -24,6 +24,11 @@ import {
   TattooDesign,
   TattooSize,
 } from '../types/inkstudio';
+import {
+  ALL_BODY_PLACEMENTS,
+  BODY_PLACEMENT_GROUPS,
+  BodyRegionGroup,
+} from '../data/seedData';
 import { PhoneAuthPanel } from './PhoneAuthPanel';
 import { ThemePicker } from './ThemePicker';
 import {
@@ -39,17 +44,6 @@ type WebsitePage =
   | 'book'
   | 'enquire'
   | 'account';
-
-const ALL_PLACEMENTS: BodyPlacement[] = [
-  'Wrist',
-  'Forearm',
-  'Upper Arm',
-  'Shoulder',
-  'Back',
-  'Chest',
-  'Leg',
-  'Ankle',
-];
 
 const ALL_SIZES: TattooSize[] = ['Small', 'Medium', 'Large'];
 
@@ -78,9 +72,11 @@ export const CustomerWebsite: React.FC = () => {
 
   // Catalogue Filters
   const [selectedCategory, setSelectedCategory] = useState<'All' | CategoryName>('All');
+  const [inkFilter, setInkFilter] = useState<'All' | 'Color' | 'Black & White'>('All');
   const [selectedArtistFilter, setSelectedArtistFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'popular' | 'price-asc' | 'price-desc'>('popular');
   const [searchQuery, setSearchQuery] = useState('');
+  const [bodyRegionFilter, setBodyRegionFilter] = useState<BodyRegionGroup>('All');
 
   // Active Design & Placement Studio state
   const activeDesigns = useMemo(
@@ -146,6 +142,8 @@ export const CustomerWebsite: React.FC = () => {
     return activeDesigns
       .filter((d) => {
         if (selectedCategory !== 'All' && d.category !== selectedCategory) return false;
+        if (inkFilter === 'Black & White' && d.inkPalette !== 'Black & Grey') return false;
+        if (inkFilter === 'Color' && d.inkPalette === 'Black & Grey') return false;
         if (selectedArtistFilter !== 'all' && d.artistId !== selectedArtistFilter) return false;
         if (
           q &&
@@ -162,7 +160,16 @@ export const CustomerWebsite: React.FC = () => {
         if (sortBy === 'price-desc') return b.basePrice - a.basePrice;
         return b.popularity - a.popularity;
       });
-  }, [activeDesigns, selectedCategory, selectedArtistFilter, searchQuery, sortBy]);
+  }, [activeDesigns, selectedCategory, inkFilter, selectedArtistFilter, searchQuery, sortBy]);
+
+  const visiblePlacements = useMemo(
+    () =>
+      bodyRegionFilter === 'All'
+        ? ALL_BODY_PLACEMENTS
+        : (BODY_PLACEMENT_GROUPS.find((g) => g.region === bodyRegionFilter)?.placements ??
+            ALL_BODY_PLACEMENTS),
+    [bodyRegionFilter]
+  );
 
   const companionDesigns = useMemo(
     () =>
@@ -219,6 +226,7 @@ export const CustomerWebsite: React.FC = () => {
   const handleSelectDesignForPlacement = (design: TattooDesign) => {
     setSelectedDesignId(design.id);
     setBookingArtistId(design.artistId);
+    setInkMode(design.inkPalette === 'Black & Grey' ? 'bw' : 'color');
     if (design.recommendedPlacements.length > 0) {
       setPlacement(design.recommendedPlacements[0]);
     }
@@ -484,6 +492,8 @@ export const CustomerWebsite: React.FC = () => {
                     <div className="h-52 bg-[var(--ink-surface-muted)] rounded-lg flex items-center justify-center p-6">
                       <TattooIllustration
                         artworkKey={selectedDesign.artworkKey}
+                        customImageUrl={selectedDesign.customImageUrl}
+                        inkPalette={selectedDesign.inkPalette}
                         className="w-40 h-40"
                       />
                     </div>
@@ -493,7 +503,7 @@ export const CustomerWebsite: React.FC = () => {
                           {selectedDesign.title}
                         </h2>
                         <p className="text-xs text-[#6E6A63]">
-                          {selectedDesign.category} · {selectedDesign.estimatedMinutes} min session
+                          {selectedDesign.category} · {selectedDesign.inkPalette === 'Black & Grey' ? 'B&W' : 'Color'} · {selectedDesign.estimatedMinutes} min session
                         </p>
                       </div>
                       <button
@@ -581,12 +591,16 @@ export const CustomerWebsite: React.FC = () => {
                     >
                       <TattooIllustration
                         artworkKey={design.artworkKey}
+                        customImageUrl={design.customImageUrl}
+                        inkPalette={design.inkPalette}
                         className="w-28 h-28 group-hover:scale-105 transition-transform"
                       />
                     </button>
                     <div className="p-4 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-[11px] text-[#6E6A63]">{design.category}</p>
+                        <p className="text-[11px] text-[#6E6A63]">
+                          {design.category} · {design.inkPalette === 'Black & Grey' ? 'B&W' : 'Color'}
+                        </p>
                         <h3 className="text-sm font-semibold truncate">{design.title}</h3>
                       </div>
                       <button
@@ -705,38 +719,59 @@ export const CustomerWebsite: React.FC = () => {
               </div>
             </div>
 
-            {/* Category Bar + Active Combo Banner */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                {(
-                  ['All', 'Minimal', 'Floral', 'Geometric', 'Traditional', 'Realistic'] as const
-                ).map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      selectedCategory === cat
-                        ? 'bg-[#111111] text-white'
-                        : 'bg-white text-[#57534E] border border-[#E5E2DC] hover:border-[#111111]'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
+            {/* Category & Ink Style Bar + Active Combo Banner */}
+            <div className="space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                  {(
+                    ['All', 'Minimal', 'Floral', 'Geometric', 'Traditional', 'Realistic'] as const
+                  ).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        selectedCategory === cat
+                          ? 'bg-[#111111] text-white'
+                          : 'bg-white text-[#57534E] border border-[#E5E2DC] hover:border-[#111111]'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1.5 bg-[#ECE9E2] p-0.5 rounded-lg self-start sm:self-auto shrink-0">
+                  {(['All', 'Color', 'Black & White'] as const).map((ink) => (
+                    <button
+                      key={ink}
+                      type="button"
+                      onClick={() => setInkFilter(ink)}
+                      className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                        inkFilter === ink
+                          ? 'bg-white text-[#111111] shadow-xs'
+                          : 'text-[#57534E] hover:text-[#111111]'
+                      }`}
+                    >
+                      {ink === 'All' ? 'All Ink' : ink}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {comboEnabled && companionDesigns.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => navigateTo('placement')}
-                  className="px-3.5 py-1.5 text-xs font-semibold bg-[#991B1B] text-white rounded-md inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>
-                    Preview {1 + companionDesigns.length}-Design Mix on Body →
-                  </span>
-                </button>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('placement')}
+                    className="px-3.5 py-1.5 text-xs font-semibold bg-[#991B1B] text-white rounded-md inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>
+                      Preview {1 + companionDesigns.length}-Design Mix on Body →
+                    </span>
+                  </button>
+                </div>
               )}
             </div>
 
@@ -747,6 +782,7 @@ export const CustomerWebsite: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setSelectedCategory('All');
+                    setInkFilter('All');
                     setSelectedArtistFilter('all');
                     setSearchQuery('');
                   }}
@@ -761,6 +797,7 @@ export const CustomerWebsite: React.FC = () => {
                   const artist = state.artists.find((a) => a.id === design.artistId);
                   const isSelected = design.id === selectedDesign.id;
                   const isCombined = companionIds.includes(design.id) && comboEnabled;
+                  const isBWDesign = design.inkPalette === 'Black & Grey';
                   return (
                     <article
                       key={design.id}
@@ -779,6 +816,8 @@ export const CustomerWebsite: React.FC = () => {
                       >
                         <TattooIllustration
                           artworkKey={design.artworkKey}
+                          customImageUrl={design.customImageUrl}
+                          inkPalette={design.inkPalette}
                           className="w-28 h-28 transition-transform duration-200 group-hover:scale-105"
                         />
                       </button>
@@ -786,7 +825,9 @@ export const CustomerWebsite: React.FC = () => {
                       <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
                         <div>
                           <div className="flex items-center justify-between text-[11px] text-[#6E6A63]">
-                            <span>{design.category}</span>
+                            <span>
+                              {design.category} · {isBWDesign ? 'B&W' : 'Color'}
+                            </span>
                             <span className="font-mono">{design.estimatedMinutes}m</span>
                           </div>
                           <h3 className="text-sm font-semibold text-[#111111] truncate mt-0.5">
@@ -860,10 +901,17 @@ export const CustomerWebsite: React.FC = () => {
                   placement={placement}
                   size={size}
                   artworkKey={selectedDesign.artworkKey}
+                  customImageUrl={selectedDesign.customImageUrl}
+                  inkPalette={selectedDesign.inkPalette}
                   combinedArtworkKeys={[
                     selectedDesign.artworkKey,
                     ...companionDesigns.map((d) => d.artworkKey),
                   ]}
+                  combinedItems={[selectedDesign, ...companionDesigns].map((d) => ({
+                    artworkKey: d.artworkKey,
+                    customImageUrl: d.customImageUrl,
+                    inkPalette: d.inkPalette,
+                  }))}
                   inkMode={inkMode}
                   onChangeInkMode={setInkMode}
                   comboLayout={comboLayout}
@@ -925,6 +973,7 @@ export const CustomerWebsite: React.FC = () => {
                         if (next) {
                           setSelectedDesignId(next.id);
                           setBookingArtistId(next.artistId);
+                          setInkMode(next.inkPalette === 'Black & Grey' ? 'bw' : 'color');
                         }
                       }}
                       aria-label="Select tattoo design"
@@ -974,6 +1023,11 @@ export const CustomerWebsite: React.FC = () => {
                             selectedDesign.artworkKey,
                             ...companionDesigns.map((d) => d.artworkKey),
                           ]}
+                          items={[selectedDesign, ...companionDesigns].map((d) => ({
+                            artworkKey: d.artworkKey,
+                            customImageUrl: d.customImageUrl,
+                            inkPalette: d.inkPalette,
+                          }))}
                           inkMode={inkMode}
                           comboLayout={comboLayout}
                         />
@@ -1049,12 +1103,37 @@ export const CustomerWebsite: React.FC = () => {
                   </div>
                 )}
 
-                <div>
-                  <label className="block text-xs font-semibold text-[#44403C] mb-2">
-                    1. Body Zone
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {ALL_PLACEMENTS.map((p) => {
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold text-[#44403C]">
+                      1. Body Zone ({ALL_BODY_PLACEMENTS.length} locations)
+                    </label>
+                    <span className="text-[11px] font-medium text-[#991B1B]">
+                      Active: {placement}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    {(
+                      ['All', 'Head & Neck', 'Torso', 'Arms & Hands', 'Back', 'Legs & Feet'] as BodyRegionGroup[]
+                    ).map((region) => (
+                      <button
+                        key={region}
+                        type="button"
+                        onClick={() => setBodyRegionFilter(region)}
+                        className={`px-2.5 py-1 text-[11px] font-semibold rounded border whitespace-nowrap shrink-0 cursor-pointer ${
+                          bodyRegionFilter === region
+                            ? 'bg-[#111111] text-white border-[#111111]'
+                            : 'bg-white text-[#57534E] border-[#E5E2DC] hover:border-[#111111]'
+                        }`}
+                      >
+                        {region}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="max-h-52 overflow-y-auto pr-1 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {visiblePlacements.map((p) => {
                       const extra = state.pricing.placementCharges[p] ?? 0;
                       const active = placement === p;
                       return (
@@ -1427,6 +1506,11 @@ export const CustomerWebsite: React.FC = () => {
                         selectedDesign.artworkKey,
                         ...companionDesigns.map((d) => d.artworkKey),
                       ]}
+                      items={[selectedDesign, ...companionDesigns].map((d) => ({
+                        artworkKey: d.artworkKey,
+                        customImageUrl: d.customImageUrl,
+                        inkPalette: d.inkPalette,
+                      }))}
                       inkMode={inkMode}
                       comboLayout={comboLayout}
                     />
@@ -1559,10 +1643,14 @@ export const CustomerWebsite: React.FC = () => {
                         onChange={(e) => setEnqPlacement(e.target.value as BodyPlacement)}
                         className="w-full px-3 py-2 text-sm bg-white border border-[#D6D3CD] rounded-md"
                       >
-                        {ALL_PLACEMENTS.map((p) => (
-                          <option key={p} value={p}>
-                            {p}
-                          </option>
+                        {BODY_PLACEMENT_GROUPS.map((grp) => (
+                          <optgroup key={grp.region} label={grp.region}>
+                            {grp.placements.map((p) => (
+                              <option key={p} value={p}>
+                                {p}
+                              </option>
+                            ))}
+                          </optgroup>
                         ))}
                       </select>
                     </div>
@@ -1939,14 +2027,19 @@ export const CustomerWebsite: React.FC = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="bg-[#F5F3EE] p-8 flex items-center justify-center">
-              <TattooIllustration artworkKey={detailModalDesign.artworkKey} className="w-52 h-52" />
+              <TattooIllustration
+                artworkKey={detailModalDesign.artworkKey}
+                customImageUrl={detailModalDesign.customImageUrl}
+                inkPalette={detailModalDesign.inkPalette}
+                className="w-52 h-52"
+              />
             </div>
             <div className="p-6 flex flex-col justify-between">
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs text-[#6E6A63]">
-                      {detailModalDesign.category} · {detailModalDesign.styleNote}
+                      {detailModalDesign.category} · {detailModalDesign.inkPalette === 'Black & Grey' ? 'Black & White' : (detailModalDesign.inkPalette ?? 'Color')} · {detailModalDesign.styleNote}
                     </p>
                     <h3 className="font-display text-2xl font-semibold mt-1">
                       {detailModalDesign.title}
